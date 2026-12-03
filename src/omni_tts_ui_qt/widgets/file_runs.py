@@ -32,6 +32,7 @@ STATUS_LABELS = {
 class FileRunsWidget(QWidget):
     settings_selected = Signal(object)
     resume_requested = Signal(object)
+    cpu_requested = Signal(object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -39,6 +40,7 @@ class FileRunsWidget(QWidget):
         self._loaded_key = None
         self._busy = False
         self._active_job_id = ""
+        self._focused_active_job_id = ""
         self._error = ""
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -49,6 +51,11 @@ class FileRunsWidget(QWidget):
             "Chọn lượt để hiện đúng thiết lập đã dùng ở bảng bên phải."
         )
         row.addWidget(self.runs, 1)
+        self.cpu_button = QPushButton("Đổi máy CPU…")
+        self.cpu_button.clicked.connect(
+            lambda: self.cpu_requested.emit(self.selected_run)
+        )
+        row.addWidget(self.cpu_button)
         self.resume_button = QPushButton("Tiếp tục")
         self.resume_button.setObjectName("primaryButton")
         row.addWidget(self.resume_button)
@@ -107,6 +114,14 @@ class FileRunsWidget(QWidget):
 
     def set_busy(self, busy, active_job_id=""):
         self._busy, self._active_job_id = busy, active_job_id
+        if active_job_id and active_job_id != self._focused_active_job_id:
+            for i in range(self.runs.count()):
+                if self.runs.itemData(i).managed_job_id == active_job_id:
+                    self.runs.setCurrentIndex(i)
+                    self._focused_active_job_id = active_job_id
+                    break
+        if not busy:
+            self._focused_active_job_id = ""
         self._render()
 
     def settings_error(self, message):
@@ -116,7 +131,10 @@ class FileRunsWidget(QWidget):
     def _selected(self, *_args):
         run = self.selected_run
         key = (
-            (run.run_id, json.dumps(run.settings_snapshot, sort_keys=True))
+            (
+                run.run_id,
+                json.dumps([run.settings_snapshot, run.execution], sort_keys=True),
+            )
             if run
             else None
         )
@@ -136,11 +154,27 @@ class FileRunsWidget(QWidget):
                 and run.managed_job_id == self._active_job_id
             )
         self.resume_button.setEnabled(bool(allowed))
+        cpu_allowed = bool(
+            run
+            and run.managed_job_id
+            and run.can_resume
+            and run.execution.get("kind") == "cpu_pool"
+        )
+        if self._busy:
+            cpu_allowed = cpu_allowed and run.managed_job_id == self._active_job_id
+        self.cpu_button.setEnabled(bool(cpu_allowed))
+        self.cpu_button.setToolTip(
+            "Đổi máy xử lý cho lượt đã chọn; giữ nguyên thiết lập âm thanh và các đoạn đã tạo."
+        )
         self.runs.setEnabled(self.runs.count() > 0)
         if self._error:
             text = self._error
         elif run:
             text = "Thiết lập bên phải là của lượt đã chọn. " + run.reason
+            if run.execution.get("kind") == "cpu_pool":
+                text += " Đổi máy CPU chỉ thay nơi xử lý; Tiếp tục vẫn giữ giọng và nhạc cũ."
+                if run.execution.get("cpu_execution", {}).get("pending"):
+                    text += " Đang chờ bộ điều phối áp dụng danh sách máy mới."
             if run.source_count > 1:
                 text += f" Lượt này gồm {run.source_count} file; tiếp tục các file còn thiếu trong cùng lượt."
             if self._busy and not allowed:

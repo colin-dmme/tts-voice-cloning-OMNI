@@ -24,7 +24,7 @@ def register_tools(mcp):
         """Đọc máy CPU, model đã cài và job đang theo dõi. Dùng profile ID khi có nhiều broker."""
         profile = resolve_pc_profile(worker_profile_id) if worker_profile_id else admin_profile()
         local = ColabClient()
-        jobs = [public_job(row) | {"verified_units": local.store.state(row["job_id"] + ":verified_units", 0),
+        jobs = [public_job(row, store=local.store) | {"verified_units": local.store.state(row["job_id"] + ":verified_units", 0),
                                    "cpu_contributions": cpu_contributions(local.store, row["job_id"], row["payload"]["remote_target"])}
                 for row in local.store.list(50) if row["job_id"].startswith("cpu-job-")]
         local_cpu = {"worker_profile_id": LOCAL_CPU_ID, "display_name": LOCAL_CPU_LABEL,
@@ -67,3 +67,14 @@ def register_tools(mcp):
         if not job_id.startswith("cpu-job-"):
             raise ValueError("Cần mã job CPU.")
         return ColabClient().control(job_id, action)
+
+    @mcp.tool()
+    def cpu_job_configure(job_id: str, worker_profile_ids: list[str], include_local: bool = False,
+                          max_workers: int = 4, expected_revision: int | None = None) -> dict[str, Any]:
+        """Đổi máy cho riêng lượt file Nhóm CPU, giữ giọng/nhạc/checkpoint. Lấy revision từ get_job.cpu_execution; [] + include_local=true chỉ CPU máy này. Máy bị bỏ hoàn tất đoạn đã nhận, không nhận đoạn mới."""
+        if not job_id.startswith("cpu-job-"):
+            raise ValueError("Cần mã lượt CPU.")
+        return ColabClient().configure_cpu_execution(job_id, {
+            "worker_profile_ids": worker_profile_ids, "include_local": include_local,
+            "max_workers": max_workers, "expected_revision": expected_revision,
+        })

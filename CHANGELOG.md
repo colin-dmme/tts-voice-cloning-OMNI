@@ -3,6 +3,35 @@
 Tất cả thay đổi đáng chú ý của Colin TTS Studio được ghi theo từng phiên bản
 trong file này. Dự án sử dụng phiên bản theo Semantic Versioning.
 
+## [0.6.8] - 2026-12-03
+
+### Added
+
+- Nút **Đổi máy CPU…** trong Hàng đợi file cho lượt Nhóm CPU: chọn riêng máy
+  tham gia, số máy đồng thời hoặc **Chỉ CPU máy này**. Áp dụng khi đang chạy,
+  đang chờ hoặc tạm dừng; không thay mặc định của các lượt khác.
+- Lưu lựa chọn thực thi riêng theo revision, giữ nguyên payload, job ID và
+  checkpoint âm thanh. Bộ điều phối xác nhận revision đã áp dụng cho việc cấp đoạn mới.
+- MCP `cpu_job_configure`; `get_job`/`get_file_run` trả lựa chọn CPU có hiệu lực,
+  trạng thái xác nhận và các trường được phép đổi khi tiếp tục.
+
+### Fixed
+
+- Thêm máy hoặc tăng số máy đồng thời có tác dụng trên lượt đang chạy. Máy
+  bị bỏ vẫn hoàn tất đoạn đã nhận; chọn riêng một lượt không bị mặc định nhóm CPU ghi đè.
+- Giữ broker ban đầu khi chuyển sang CPU máy này để đối soát các đoạn cũ.
+  Tải và xác minh kết quả đã xong; giữ đoạn chưa rõ trạng thái, không giao trùng.
+- Máy mới phải dùng đúng phiên bản model/tần số của nhóm đã lưu; chặn thêm máy
+  khác broker và chặn thay đổi khi lượt đã kết thúc/đang hủy.
+- Tự chọn lượt đang theo dõi khi bắt đầu chạy, tránh giữ lượt Đã hủy trên giao diện.
+- Bộ điều phối cũ được nạp lại tại điểm tạm dừng đã xác minh các đoạn đang làm
+  đã hoàn tất. Nếu chưa có điểm an toàn, giữ nguyên lượt và báo lý do.
+
+### Documentation
+
+- Bảng cấu hình được phép đổi khi tiếp tục, luồng chọn máy và ví dụ MCP.
+- Đồng bộ package, app, MCP và lockfile thành `0.6.8`.
+
 ## [0.6.7] - 2026-12-03
 
 ### Added

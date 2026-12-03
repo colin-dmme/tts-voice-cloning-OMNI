@@ -20,6 +20,8 @@ from .pc_lifecycle import (
 from .targets import profile_store
 from .local_cpu import LOCAL_CPU_ID, LOCAL_CPU_LABEL, LocalCpuExecutor
 from .piper_model_sync import InstalledPiperPackage, PiperPoolSync
+from .cpu_execution import MAX_CPU_WORKERS, applied_key, policy_key, policy_profiles
+from .cpu_pending import reconcile_pending
 
 
 MODEL_SYNC_WAIT_SECONDS = 180
@@ -29,12 +31,33 @@ class CpuPoolLifecycle:
     is_existing_worker = True
     is_cpu_pool = True
 
-    def __init__(self, store, job_id, profiles, limit, *, include_local=False):
+    def __init__(self, store, job_id, profiles, limit, *, include_local=False, broker_profile=None):
         self.store, self.job_id, self.profiles, self.limit = store, job_id, profiles, limit
         self.document = WorkerProfileDocument(profiles=profiles, cpu_pool_limit=limit)
-        self.broker = broker_for(profiles[0]) if profiles else None
+        self.broker = broker_for(broker_profile or profiles[0]) if (broker_profile or profiles) else None
         self.include_local, self.local = include_local, None
         self.local_profile = SimpleNamespace(profile_id=LOCAL_CPU_ID, worker_id=LOCAL_CPU_ID, label=LOCAL_CPU_LABEL)
+        self.policy_revision = 0
+        self.explicit_selection = False
+        self._load_policy()
+
+    def _load_policy(self):
+        policy = self.store.state(policy_key(self.job_id))
+        if not policy or policy["revision"] == self.policy_revision:
+            return False
+        target = policy["target"]
+        self.profiles = policy_profiles(target)
+        self.limit, self.include_local = target["limit"], target["include_local"]
+        self.document = WorkerProfileDocument(profiles=self.profiles, cpu_pool_limit=self.limit)
+        if self.broker is None and target.get("broker_profile"):
+            from .broker.models import WorkerProfile
+            self.broker = broker_for(WorkerProfile.model_validate(target["broker_profile"]))
+        self.policy_revision, self.explicit_selection = policy["revision"], True
+        return True
+
+    def _acknowledge_policy(self):
+        if self.policy_revision:
+            self.store.set_state(applied_key(self.job_id), self.policy_revision)
 
     def expired(self):
         return False
@@ -53,9 +76,13 @@ class CpuPoolLifecycle:
 
     def _allowed(self, profile):
         if profile.profile_id == LOCAL_CPU_ID:
-            return self.include_local and profile_store().load().cpu_pool_local
+            return self.include_local and (self.explicit_selection or profile_store().load().cpu_pool_local)
+        if not any(p.profile_id == profile.profile_id and p.worker_id == profile.worker_id
+                   and p.broker_url == profile.broker_url for p in self.profiles):
+            return False
         return any(current.profile_id == profile.profile_id and current.worker_id == profile.worker_id
-                   and current.broker_url == profile.broker_url and current.enabled and current.pool_enabled
+                   and current.broker_url == profile.broker_url and current.enabled
+                   and (self.explicit_selection or current.pool_enabled)
                    for current in profile_store().load().profiles)
 
     def _local_groups(self, units):
@@ -73,7 +100,7 @@ class CpuPoolLifecycle:
 
     def _groups(self, units):
         groups = self._local_groups(units)
-        if self.broker is None:
+        if self.broker is None or not any(self._allowed(profile) for profile in self.profiles):
             return groups
         try:
             return self._remote_groups(units, groups)
@@ -120,6 +147,7 @@ class CpuPoolLifecycle:
         if not units:
             return
         cancel_event = units[0].cancel_event
+        self._load_policy()
         context.check(cancel_event)
         model_id = units[0].request.model_id
         group_key = f"{self.job_id}:cpu-group:{model_id}"
@@ -159,11 +187,13 @@ class CpuPoolLifecycle:
                 pending.append((unit, digest))
         (context.units / "segments.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         if not pending:
+            self._acknowledge_policy()
             return
 
         if groups is None:
             groups = self._local_groups(units) if sync else self._groups(units)
         available = deque(groups.get(tuple(signature), ()))
+        self._acknowledge_policy()
         selected = ", ".join(profile.label for profile in available)
         if selected:
             self.store.add_event(self.job_id, f"Nhóm CPU · sẵn sàng {selected} · tối đa {self.limit} máy cùng lúc.", "info")
@@ -174,12 +204,12 @@ class CpuPoolLifecycle:
         self._distribute(context, pending, available, cancel_event, total=len(units), rate=signature[1], sync=sync)
 
     def _run_unit(self, context, profile, unit, digest, rate):
+        previous = reconcile_pending(self, context, unit, digest)
+        if previous is not None:
+            return previous
+        if not self._allowed(profile):
+            raise PcWorkerUnavailable("Máy đã được bỏ khỏi lượt cấp đoạn mới.")
         if profile.profile_id == LOCAL_CPU_ID:
-            pending_key = f"{self.job_id}:pc-pending:{digest}"
-            if self.store.state(pending_key):
-                if self.broker is None:
-                    raise GenerationError("Cần đối soát đoạn đã gửi trước khi chuyển về CPU máy này.")
-                cancel_pending_unit(self.store, self.broker, pending_key)
             try:
                 return self.local.execute(context, unit, digest, rate)
             except (GenerationError, OSError, ValueError) as error:
@@ -197,9 +227,11 @@ class CpuPoolLifecycle:
         cooldowns = {}
         failure = None
         sync_future, next_refresh, wait_until = None, 0.0, 0.0
+        sync_policy_revision = self.policy_revision
         remote_profiles = {profile.profile_id for profile in self.profiles}
         ready_ids = set()
-        with ThreadPoolExecutor(max_workers=1) as sync_executor, ThreadPoolExecutor(max_workers=self.limit) as executor:
+        signature = self.store.state(f"{self.job_id}:cpu-group:{pending[0][0].request.model_id}") or [pending[0][0].request.model_revision, rate]
+        with ThreadPoolExecutor(max_workers=1) as sync_executor, ThreadPoolExecutor(max_workers=MAX_CPU_WORKERS) as executor:
             while pending or active:
                 if failure is None:
                     try:
@@ -208,12 +240,30 @@ class CpuPoolLifecycle:
                         failure = error
                 paused = self.store.get(self.job_id)["paused"]
                 tick = time.monotonic()
+                if self._load_policy():
+                    remote_profiles = {profile.profile_id for profile in self.profiles}
+                    cooldowns = {key: value for key, value in cooldowns.items() if self._allowed(value[1])}
+                    compatible = self._groups([unit for unit, _ in pending] or [value[1] for value in active.values()])
+                    occupied = {profile.profile_id for profile, _, _ in active.values()}
+                    occupied.update(cooldowns)
+                    available = deque(profile for profile in compatible.get(tuple(signature), ())
+                                      if profile.profile_id not in occupied and self._allowed(profile))
+                    ready_ids = {profile.profile_id for profile in available if profile.profile_id in remote_profiles}
+                    next_refresh, wait_until = 0.0, 0.0
+                    self._acknowledge_policy()
+                if sync_future and sync_future.done() and sync_policy_revision != self.policy_revision:
+                    try:
+                        sync_future.result()
+                    except (GenerationError, OSError, ValueError):
+                        pass
+                    sync_future, next_refresh = None, 0.0
                 if sync_future and sync_future.done():
                     try:
                         ready, waiting = sync_future.result()
                     except (GenerationError, OSError, ValueError):
                         self.store.add_event(self.job_id, "Đồng bộ Piper gián đoạn · sẽ thử kết nối lại.", "warning")
                         ready, waiting = [], True
+                    ready = [profile for profile in ready if self._allowed(profile)]
                     ready_ids = {profile.profile_id for profile in ready}
                     available = deque(profile for profile in available
                                       if profile.profile_id not in remote_profiles or profile.profile_id in ready_ids)
@@ -230,14 +280,19 @@ class CpuPoolLifecycle:
                 if (sync and sync_future is None and pending and not (failure or paused) and tick >= next_refresh
                         and (active or available or not wait_until or tick < wait_until)):
                     sync_future = sync_executor.submit(sync.refresh, lambda: context.check(cancel_event))
+                    sync_policy_revision = self.policy_revision
                 for profile_id, (deadline, profile) in list(cooldowns.items()):
                     if tick >= deadline:
-                        if not sync or profile_id not in remote_profiles or profile_id in ready_ids:
+                        occupied = {machine.profile_id for machine, _, _ in active.values()}
+                        occupied.update(machine.profile_id for machine in available)
+                        if (profile_id not in occupied and self._allowed(profile)
+                                and (not sync or profile_id not in remote_profiles or profile_id in ready_ids)):
                             available.append(profile)
                         del cooldowns[profile_id]
                 while not (failure or paused) and pending and available and len(active) < self.limit:
                     profile = available.popleft()
-                    if not self._allowed(profile):
+                    if (not self._allowed(profile)
+                            or any(machine.profile_id == profile.profile_id for machine, _, _ in active.values())):
                         continue
                     unit, digest = pending.popleft()
                     self.store.add_event(self.job_id, f"{profile.label} · cấp đoạn {unit.request.inference_unit_id}.", "dispatch")
@@ -285,7 +340,7 @@ class CpuPoolLifecycle:
                                       if item.worker_id == used_worker), used_worker or profile.label)
                         self.store.add_event(self.job_id, f"{label} · hoàn tất đoạn {unit.request.inference_unit_id} · {completed}/{total} đoạn đã xác minh.", "success")
                         retries[profile.profile_id] = 0
-                        if not sync or profile.profile_id not in remote_profiles or profile.profile_id in ready_ids:
+                        if self._allowed(profile) and (not sync or profile.profile_id not in remote_profiles or profile.profile_id in ready_ids):
                             available.appendleft(profile)
             if failure is not None:
                 raise failure

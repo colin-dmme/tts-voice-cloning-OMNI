@@ -150,6 +150,7 @@ class McpProtocolTests(unittest.IsolatedAsyncioTestCase):
                     "cpu_worker_status",
                     "cpu_worker_control",
                     "cpu_job_control",
+                    "cpu_job_configure",
                     "colab_configure",
                     "colab_control",
                     "colab_auth_start",

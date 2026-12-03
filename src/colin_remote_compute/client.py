@@ -50,7 +50,7 @@ def should_manage(settings) -> bool:
                                         or SettingsStore().load().enabled))
 
 
-def public_job(record: dict) -> dict:
+def public_job(record: dict, *, store=None) -> dict:
     payload = record["payload"]
     settings = payload["settings"]
     summary = {"model_id": settings["model_id"], "output": {"directory": settings.get("output_dir")},
@@ -59,7 +59,11 @@ def public_job(record: dict) -> dict:
         summary.update(text_length=len(payload["text"]), text_preview=payload["text"][:120])
     else:
         summary["source_files"] = [item["source_path"] for item in payload["tasks"]]
-    target = payload.get("remote_target", {})
+    if store is not None:
+        from .cpu_execution import effective_target
+        target = effective_target(store, record)
+    else:
+        target = payload.get("remote_target", {})
     if target.get("kind") == "existing_worker":
         profile = target["profile"]
         summary["execution"] = {"kind": "existing_worker", "backend": "cpu",
@@ -70,8 +74,14 @@ def public_job(record: dict) -> dict:
         summary["execution"]["include_local"] = target.get("include_local", False)
         if target.get("include_local"):
             summary["execution"]["machines"].insert(0, "CPU máy này")
-    return {key: record.get(key) for key in ("job_id", "kind", "status", "progress", "message", "error",
+    result = {key: record.get(key) for key in ("job_id", "kind", "status", "progress", "message", "error",
                                             "error_code", "created_at", "updated_at", "started_at", "finished_at", "result", "paused")} | {"request_summary": summary}
+    if store is not None:
+        from .cpu_execution import public_cpu_execution
+        execution = public_cpu_execution(store, record)
+        if execution:
+            result["cpu_execution"] = execution
+    return result
 
 
 class ColabClient:
@@ -204,7 +214,7 @@ class ColabClient:
         if action == "resume":
             if record["status"] not in TERMINAL:
                 self._require_subtitle_timing_support(record["payload"]["settings"])
-        return public_job(self.store.control(job_id, action))
+        return public_job(self.store.control(job_id, action), store=self.store)
 
     def work_dir(self, job_id: str) -> Path:
         self.store.get(job_id)
@@ -248,7 +258,47 @@ class ColabClient:
         self._require_epub_content_support(record["payload"])
         if record["paused"] or record["status"] == "waiting":
             record = self.store.control(job_id, "resume")
-        return public_job(record)
+        return public_job(record, store=self.store)
+
+    def cpu_execution(self, job_id):
+        from .cpu_execution import public_cpu_execution
+        return public_cpu_execution(self.store, self.store.get(job_id))
+
+    def configure_cpu_execution(self, job_id, selection):
+        self.store.get(job_id)
+        key = hashlib.sha256(job_id.encode()).hexdigest()[:24]
+        try:
+            with FileLock(str(self.directory / (key + ".cpu-execution.lock")), timeout=1):
+                return self._configure_cpu_execution(job_id, selection)
+        except Timeout as error:
+            raise GenerationError("Lượt này đang cập nhật máy CPU ở nơi khác. Chờ hoàn tất rồi thử lại.") from error
+
+    def _configure_cpu_execution(self, job_id, selection):
+        from .cpu_execution import CpuExecutionSelection, policy_key, resolve_target, save_cpu_execution
+        from .cpu_reload import compatible_cpu_supervisor
+        from .local_cpu import LocalCpuExecutor
+        chosen = CpuExecutionSelection.model_validate(selection)
+        job = self.store.get(job_id)
+        if job["status"] in TERMINAL or job["status"] == "cancelling" or job["cancel_requested"]:
+            raise GenerationError("Lượt đã kết thúc hoặc đang hủy; không thể đổi máy CPU.")
+        previous = self.store.state(policy_key(job_id))
+        target = resolve_target(job, chosen, previous)
+        if (chosen.expected_revision is not None and chosen.expected_revision != (previous or {}).get("revision", 0)
+                and (not previous or previous["target"] != target)):
+            raise GenerationError("Danh sách máy vừa được thay đổi ở nơi khác. Làm mới rồi chọn lại.")
+        if chosen.include_local:
+            model_id = job["payload"]["settings"]["model_id"]
+            local = LocalCpuExecutor(model_id)
+            try:
+                signature = self.store.state(f"{job_id}:cpu-group:{model_id}")
+                if signature and tuple(signature) != (local.capability.revision, local.capability.sample_rate):
+                    raise GenerationError("Model CPU máy này không cùng phiên bản/tần số với lượt đã lưu. Giữ máy tương thích hoặc cài đúng model trước khi đổi.")
+            finally:
+                local.close()
+        with compatible_cpu_supervisor(self, job_id):
+            save_cpu_execution(self.store, job_id, chosen)
+        return {"job_id": job_id, "cpu_execution": self.cpu_execution(job_id),
+                "message": "Đã lưu máy cho lượt này. Máy bị bỏ sẽ hoàn tất đoạn đã nhận rồi ngừng nhận đoạn mới."}
 
     def resume_files(self, job_id, *, progress_callback=None, file_event_callback=None, cancel_event=None):
         cursor = self.store.file_event_cursor(job_id)
@@ -267,7 +317,7 @@ class ColabClient:
                 "supervisor": {**beat, "online": time.time() - beat.get("heartbeat", 0) < 15},
                 "runtime": self.store.state("runtime", {}),
                 "cleanup_error": self.store.state("cleanup_error"),
-                "jobs": [public_job(job) | {"verified_units": self.store.state(job["job_id"] + ":verified_units", 0)} for job in self.store.list()]}
+                "jobs": [public_job(job, store=self.store) | {"verified_units": self.store.state(job["job_id"] + ":verified_units", 0)} for job in self.store.list()]}
 
     def _progress_message(self, record):
         status = record["status"]
@@ -338,7 +388,9 @@ class ColabClient:
                     if len(batch) < 200:
                         break
             message = self._progress_message(record)
-            update = (record["status"], record["progress"], message)
+            cpu_execution = self.cpu_execution(job_id) if record["kind"] == "files" else {}
+            update = (record["status"], record["progress"], message,
+                      cpu_execution.get("revision", 0), cpu_execution.get("applied_revision", 0))
             tick = time.monotonic()
             waiting_notice = record["status"] == "queued" and tick - last_notice >= 30
             if update != last_update or waiting_notice:

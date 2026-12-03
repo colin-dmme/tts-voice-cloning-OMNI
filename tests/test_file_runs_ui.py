@@ -102,6 +102,62 @@ def test_cancelled_run_disables_resume_and_paused_current_run_can_continue(app):
     widget.close()
 
 
+def test_cpu_button_follows_active_run_instead_of_cancelled_selection(app):
+    from omni_tts_ui_qt.widgets.file_runs import FileRunsWidget
+
+    widget = FileRunsWidget()
+    cancelled = saved_run(status="cancelled", can_resume=False)
+    active = saved_run(
+        "cpu-job-active", status="running", execution={"kind": "cpu_pool"}
+    )
+    widget.set_runs("file", [cancelled, active])
+    assert not widget.cpu_button.isEnabled()
+    widget.set_busy(True, active.managed_job_id)
+    assert widget.selected_run.run_id == active.run_id
+    assert widget.cpu_button.isEnabled()
+    widget.runs.setCurrentIndex(0)
+    widget.set_runs("file", [cancelled, active])
+    widget.set_busy(True, active.managed_job_id)
+    assert widget.selected_run.run_id == cancelled.run_id
+    assert not widget.cpu_button.isEnabled()
+    widget.close()
+
+
+def test_cpu_dialog_local_only_preserves_voice_and_global_defaults(
+    app, tmp_path, monkeypatch
+):
+    from colin_remote_compute.broker.models import WorkerProfile
+    from colin_remote_compute.broker.profiles import WorkerProfileStore
+    from colin_remote_compute.ui import cpu_execution_dialog
+
+    store = WorkerProfileStore(tmp_path / "machines.json")
+    store.upsert(
+        WorkerProfile(
+            profile_id="pc-one",
+            worker_id="pc-one",
+            label="Máy đã ghép",
+            broker_url="http://127.0.0.1:1",
+        )
+    )
+    monkeypatch.setattr(cpu_execution_dialog, "profile_store", lambda: store)
+    before = store.path.read_bytes()
+    client = SimpleNamespace(
+        cpu_execution=lambda _: {
+            "worker_profile_ids": ["pc-one"],
+            "include_local": False,
+            "max_workers": 4,
+            "revision": 3,
+        }
+    )
+    dialog = cpu_execution_dialog.CpuExecutionDialog(client, "cpu-job-demo")
+    dialog.select_local_only()
+    selected = dialog.selection()
+    assert selected.worker_profile_ids == [] and selected.include_local
+    assert selected.max_workers == 1 and selected.expected_revision == 3
+    assert store.path.read_bytes() == before
+    dialog.close()
+
+
 def test_selected_snapshot_is_applied_to_real_settings_panel_without_changing_defaults(
     app, tmp_path
 ):

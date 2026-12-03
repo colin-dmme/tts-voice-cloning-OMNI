@@ -521,7 +521,9 @@ class QueueController(QObject):
             refresh = True
         if event.managed_job_id:
             record = self.file_runs.client.store.get(event.managed_job_id)
-            state = (record["status"], record["paused"], record["cancel_requested"])
+            cpu = self.file_runs.client.cpu_execution(event.managed_job_id)
+            state = (record["status"], record["paused"], record["cancel_requested"],
+                     cpu.get("revision", 0), cpu.get("applied_revision", 0))
             if state != self._managed_view_state:
                 self._managed_view_state = state
                 refresh = True

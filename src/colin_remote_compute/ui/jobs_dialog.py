@@ -65,7 +65,7 @@ class PcJobsDialog(QDialog):
 
     def refresh(self):
         current = self.selected()
-        rows = [public_job(item) for item in self.client.store.list(50) if item["job_id"].startswith("cpu-job-")]
+        rows = [public_job(item, store=self.client.store) for item in self.client.store.list(50) if item["job_id"].startswith("cpu-job-")]
         self.rows = {item["job_id"]: item for item in rows}
         self.table.blockSignals(True)
         self.table.setRowCount(len(rows))

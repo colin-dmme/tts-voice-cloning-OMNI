@@ -1,6 +1,13 @@
-# Colin TTS Local v0.6.7
+# Colin TTS Local v0.6.8
 
 App TTS local ưu tiên tiếng Việt, có lõi tách khỏi giao diện để sau này đổi Gradio sang CustomTkinter, PyQt6 hoặc giao diện khác mà không phải viết lại logic model.
+
+Phiên bản **0.6.8** thêm **Đổi máy CPU…** ngay cạnh Tiếp tục trong Hàng đợi file.
+Cho phép thêm/bớt máy, chỉnh số máy đồng thời hoặc chọn **Chỉ CPU máy này** cho
+riêng lượt đó, giữ nguyên giọng, nhạc và các đoạn đã xác minh. Máy bị bỏ hoàn tất
+đoạn đã nhận rồi ngừng nhận đoạn mới; CPU mới cần cùng phiên bản model/tần số.
+MCP có `cpu_job_configure`, trạng thái lựa chọn và xác nhận áp dụng trong `get_job`.
+Xem [cấu hình có thể đổi khi tiếp tục](docs/file-queue-resume.md#đổi-cpu-khi-tiếp-tục-từ-068).
 
 Phiên bản **0.6.7** thêm **Tiếp tục** ngay trong **Hàng đợi file**: chọn file,
 chọn **Lượt đã lưu**, rồi bấm **Tiếp tục**. Bảng bên phải hiện thiết lập của

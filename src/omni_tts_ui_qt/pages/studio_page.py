@@ -738,6 +738,7 @@ class StudioPage(QWidget):
         self.queue_runs = FileRunsWidget()
         self.queue_runs.settings_selected.connect(self._show_saved_queue_settings)
         self.queue_runs.resume_requested.connect(self._resume_queue_run)
+        self.queue_runs.cpu_requested.connect(self._change_queue_cpu)
         layout.addWidget(self.queue_runs)
         action_bar = QHBoxLayout()
         self.queue_job_label = QLabel("Sẵn sàng")
@@ -1367,6 +1368,17 @@ class StudioPage(QWidget):
             if self.queue_runs.has_error:
                 return
             self.queue.resume(ids[0], current.run_id)
+        except Exception as error:
+            self.queue_runs.settings_error(str(error))
+
+    def _change_queue_cpu(self, run):
+        if run is None or not run.managed_job_id:
+            return
+        from colin_remote_compute.ui.cpu_execution_dialog import CpuExecutionDialog
+        try:
+            dialog = CpuExecutionDialog(self.queue.file_runs.client, run.managed_job_id, self)
+            dialog.exec()
+            self._queue_selection_changed()
         except Exception as error:
             self.queue_runs.settings_error(str(error))
 

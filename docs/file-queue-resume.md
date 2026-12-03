@@ -16,6 +16,37 @@ hoặc **Gián đoạn**. Nút bị khóa sẽ có lý do ngay bên dưới.
 Lượt CPU/Colab đang chạy có thể được gắn lại để theo dõi, không tạo job trùng.
 Một lượt nhiều file sẽ tiếp tục các file còn thiếu trong cùng lượt.
 
+## Đổi CPU khi tiếp tục (từ 0.6.8)
+
+Trong **Hàng đợi file**, chọn đúng lượt dùng **Nhóm CPU**, rồi bấm **Đổi máy CPU…**
+cạnh nút Tiếp tục. Tích máy muốn dùng hoặc bấm **Chỉ CPU máy này**, chỉnh mức
+**Tối đa máy cùng lúc**, rồi **Áp dụng cho lượt này**. Nếu lượt đang chờ/tạm dừng,
+bấm Tiếp tục sau khi chọn. Lượt đang chạy sẽ áp dụng cho các đoạn cấp tiếp theo.
+
+| Thiết lập | Có thể đổi khi tiếp tục? |
+|---|---|
+| Thêm/bớt máy trong nhóm CPU | Có, cùng broker và model/tần số phù hợp |
+| Dùng/bỏ CPU máy này; chỉ dùng CPU máy này | Có, máy này cần cài đúng model của lượt cũ |
+| Số máy chạy đồng thời | Có, từ 1 đến 16; giảm mức sẽ chờ đoạn đang làm hoàn tất |
+| Giọng, model, tốc độ, pitch, tinh chỉnh giọng, preset phát âm | Giữ nguyên; muốn đổi hãy tạo lượt mới |
+| Nội dung, lọc chữ Hán, khoảng chương, chia đoạn, nhạc và nhịp nghỉ | Giữ nguyên; muốn đổi hãy tạo lượt mới |
+| Chuyển sang GPU/Colab hoặc model khác | Tạo lượt mới; nút đổi CPU chỉ thay máy trong lượt Nhóm CPU |
+
+Đổi CPU không sửa payload âm thanh gốc, không đổi job ID hoặc xóa cache.
+Máy bị bỏ sẽ làm xong đoạn đã nhận rồi ngừng nhận đoạn mới. Đoạn đã gửi trước
+khi mất kết nối phải được đối soát trên broker ban đầu: tải kết quả đã xong,
+chờ đoạn còn đang làm, chỉ giao lại sau khi xác nhận không còn tác vụ cũ.
+Nếu broker chưa liên lạc được, giữ trạng thái chờ thay vì chạy trùng.
+
+Lựa chọn chỉ áp dụng cho lượt đó. Máy chưa ghép hoặc bị vô hiệu hóa không được
+nhận việc; máy mới sai phiên bản model không được ghép audio vào nhóm. Lựa chọn
+CPU nằm ngoài snapshot giọng gốc; giao diện hiển thị máy có hiệu lực của lượt.
+Thông báo **đang chờ áp dụng** sẽ hết khi bộ điều phối xác nhận revision mới.
+
+Bộ điều phối bản cũ cần nạp mã mới. Ứng dụng chỉ tự nạp lại sau khi xác minh
+điểm tạm dừng không còn đoạn đang thực thi. Nếu phải chờ quá lâu hoặc còn lượt
+khác đang làm, báo chưa đổi được và giữ tiến độ. Không tự hủy lượt đang chạy.
+
 Xem lượt cũ không thay mặc định cho lần tạo giọng mới. Rời tab Hàng đợi file
 để trở lại thiết lập mới trước đó. Chỉnh tay thiết lập đang xem rồi dùng
 **Chạy mục chọn** sẽ tạo lượt mới; **Tiếp tục** luôn dùng lại snapshot cũ.
@@ -62,3 +93,17 @@ CPU/Colab trả cùng `job_id`; local trả job khôi phục mới. Dùng `get_j
 đến trạng thái cuối. Gọi tiếp tục hai lần không tạo thêm tác vụ CPU/Colab hoặc
 hai lượt khôi phục local đồng thời. Tool dùng snapshot gốc cục bộ, kể cả khi
 kết quả xem thiết lập đã che URL chứa thông tin truy cập.
+
+Đổi sang chỉ CPU máy này trong một lượt Nhóm CPU:
+
+```json
+{"tool": "cpu_job_configure", "arguments": {"job_id": "<cpu-job từ get_file_run>", "worker_profile_ids": [], "include_local": true, "max_workers": 1, "expected_revision": 0}}
+```
+
+Đọc revision hiện tại từ `get_job.cpu_execution` trước khi sửa. Thêm máy bằng
+profile ID từ `cpu_worker_status`, không dùng tên hiển thị hoặc worker ID.
+`expected_revision` tránh ghi đè lựa chọn vừa đổi ở một cửa sổ/client khác.
+`get_job.cpu_execution.applied_revision` bằng `revision` xác nhận bộ điều phối đã
+nạp lựa chọn; điều đó không có nghĩa các máy bị bỏ đã xong mọi đoạn cũ. Lượt
+đang chờ vẫn cần `resume_file_run` để chạy tiếp. `get_file_run.editable_on_resume`
+liệt kê các trường được phép đổi.

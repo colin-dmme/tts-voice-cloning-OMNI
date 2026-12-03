@@ -114,6 +114,7 @@ Desktop Coworker sẽ công bố tool dưới dạng `tts__health`,
 | `cpu_worker_status` | Xem máy đã ghép, model đang công bố, trạng thái và hàng đợi CPU |
 | `cpu_worker_control` | Ngừng nhận việc, tiếp tục, dừng máy hoặc bật tắt tham gia nhóm chia tải |
 | `cpu_job_control` | Tạm dừng, tiếp tục hoặc hủy job CPU |
+| `cpu_job_configure` | Đổi máy/số máy của riêng lượt file Nhóm CPU, giữ payload giọng và checkpoint |
 
 Khi bật Colab tự động, `generation.runtime_target="remote"` dùng hàng đợi chung
 với Qt trong package [colin_colab_remote](C:/Coder/tts-voice-cloning-OMNI/src/colin_colab_remote/README.md).
@@ -150,6 +151,15 @@ không được tự tiếp tục; lịch sử cũ thiếu dữ liệu xác minh
 URL có thông tin truy cập được che trong `settings_snapshot` trả về; trường
 `redacted_fields` cho biết các giá trị đã che. Server dùng bản gốc cục bộ khi khôi phục.
 Xem [hướng dẫn chạy tiếp](file-queue-resume.md).
+
+Từ **0.6.8**, `cpu_job_configure(job_id, worker_profile_ids, include_local,
+max_workers, expected_revision)` cho phép đổi máy của lượt Nhóm CPU mà không
+gửi lại `start_file_generation`. Chỉ CPU máy này dùng `worker_profile_ids=[]`,
+`include_local=true`, `max_workers=1`. Profile ID lấy từ `cpu_worker_status`;
+chỉ chọn máy cùng broker của lượt cũ. Đọc `get_job.cpu_execution.revision` làm
+`expected_revision`, rồi theo dõi `applied_revision`/`pending` để biết bộ điều
+phối đã nạp lựa chọn. Máy bị bỏ hoàn tất đoạn đã nhận; không sửa giọng/nhạc,
+không xóa cache hoặc đổi job ID. Lượt đang waiting/paused vẫn cần resume riêng.
 
 Để chia một job qua nhiều máy, gửi `generation.remote_compute={"kind":"cpu_pool","backend":"cpu"}` với `generation.runtime_target="remote"`. Tab **Máy CPU** lưu các máy tham gia và giới hạn đồng thời. `cpu_worker_status` trả `pool_enabled` cho mỗi máy và `cpu_pool_limit` cho nhóm. `cpu_worker_control` dùng `include_pool` hoặc `exclude_pool` để thay đổi danh sách tham gia.
 

@@ -148,6 +148,15 @@ class SavedFileRun:
 
         data["settings_snapshot"] = clean(data["settings_snapshot"])
         data["redacted_fields"] = redacted
+        data["editable_on_resume"] = (
+            [
+                "cpu_execution.worker_profile_ids",
+                "cpu_execution.include_local",
+                "cpu_execution.max_workers",
+            ]
+            if self.can_resume and self.execution.get("kind") == "cpu_pool"
+            else []
+        )
         return data
 
 
@@ -517,7 +526,12 @@ class FileRunService:
                 len(tasks),
             )
         )
-        target = job["payload"].get("remote_target", {})
+        from colin_remote_compute.cpu_execution import (
+            effective_target,
+            public_cpu_execution,
+        )
+
+        target = effective_target(self.client.store, job)
         profiles = target.get("profiles") or (
             [target["profile"]] if target.get("profile") else []
         )
@@ -530,6 +544,7 @@ class FileRunService:
                 ],
                 "include_local": bool(target.get("include_local")),
                 "limit": target.get("limit"),
+                "cpu_execution": public_cpu_execution(self.client.store, job),
             },
         )
         if job["cancel_requested"]:

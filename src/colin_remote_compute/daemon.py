@@ -24,6 +24,7 @@ from .context import ManagedExecution
 from .cpu_report import add_cpu_summary, cpu_contributions
 from .pc_lifecycle import ExistingWorkerLifecycle, PcCancellationPending
 from .pc_pool import CpuPoolLifecycle
+from .cpu_execution import CPU_EXECUTION_PROTOCOL, effective_target
 from .store import ColabStore, now
 
 
@@ -72,7 +73,8 @@ class ColabSupervisor:
                                                 "hybrid_cpu_protocol": HYBRID_CPU_PROTOCOL,
                                                 "postprocessing_protocol": POSTPROCESSING_PROTOCOL,
                                                 "subtitle_timing_protocol": SUBTITLE_TIMING_PROTOCOL,
-                                                "epub_content_protocol": EPUB_CONTENT_PROTOCOL})
+                                                "epub_content_protocol": EPUB_CONTENT_PROTOCOL,
+                                                "cpu_execution_protocol": CPU_EXECUTION_PROTOCOL})
             if self._active and not self._active.is_alive():
                 self._active = None
             if not self._active:
@@ -100,21 +102,22 @@ class ColabSupervisor:
         is_pc = False
         try:
             payload, job_id = job["payload"], job["job_id"]
-            if job["kind"] == "files":
-                from omni_tts_core.file_runs import validate_pronunciation_identity
-                validate_pronunciation_identity(payload)
-            target = payload.get("remote_target", {})
+            target = effective_target(self.store, job)
             is_pc = target.get("kind") in PC_EXECUTION_KINDS
             if target.get("kind") == "cpu_pool":
                 profiles = [WorkerProfile.model_validate(item) for item in target["profiles"]]
                 lifecycle = CpuPoolLifecycle(self.store, job_id, profiles, target["limit"],
-                                             include_local=target.get("include_local", False))
+                                             include_local=target.get("include_local", False),
+                                             broker_profile=WorkerProfile.model_validate(target["broker_profile"]) if target.get("broker_profile") else None)
             elif is_pc:
                 lifecycle = ExistingWorkerLifecycle(self.store, job_id, WorkerProfile.model_validate(target["profile"]))
             if job["cancel_requested"]:
                 if is_pc:
                     lifecycle.cancel_pending()
                 raise GenerationCancelled("Đã hủy trước khi bắt đầu.")
+            if job["kind"] == "files":
+                from omni_tts_core.file_runs import validate_pronunciation_identity
+                validate_pronunciation_identity(payload)
             for path, digest in payload.get("input_hashes", {}).items():
                 if hashlib.sha256(Path(path).read_bytes()).hexdigest() != digest:
                     raise GenerationError("File nguồn hoặc mẫu giọng đã đổi. Tạo job mới cho nội dung mới.")

@@ -156,6 +156,10 @@ class ColabStore:
             if row is None:
                 raise KeyError("Không tìm thấy Colab job.")
             if row["status"] not in TERMINAL:
+                key = job_id + ":control-revision"
+                counter = db.execute("SELECT value FROM state WHERE key=?", (key,)).fetchone()
+                revision = json.loads(counter[0]) + 1 if counter else 1
+                db.execute("INSERT INTO state(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, encode(revision)))
                 if action == "cancel":
                     db.execute("UPDATE jobs SET cancel_requested=1,paused=0,status='cancelling',updated_at=? WHERE job_id=?", (now(), job_id))
                 else:

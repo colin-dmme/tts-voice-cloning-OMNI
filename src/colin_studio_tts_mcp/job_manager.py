@@ -308,7 +308,8 @@ class McpJobManager:
                 public_job as colab_public_job,
             )
 
-            return colab_public_job(ColabClient().store.get(job_id))
+            client = ColabClient()
+            return colab_public_job(client.store.get(job_id), store=client.store)
         return public_job(self.store.get(job_id))
 
     def list(self, limit: int = 20, status: str | None = None) -> dict[str, Any]:
@@ -320,9 +321,8 @@ class McpJobManager:
             public_job as colab_public_job,
         )
 
-        items += [
-            colab_public_job(item) for item in ColabClient().store.list(limit, status)
-        ]
+        client = ColabClient()
+        items += [colab_public_job(item, store=client.store) for item in client.store.list(limit, status)]
         items = sorted(items, key=lambda item: item["created_at"], reverse=True)[:limit]
         return {"count": len(items), "jobs": items}
 

@@ -52,13 +52,10 @@ Cấu hình upstream trên Windows:
   "name": "Colin Studio TTS",
   "enabled": true,
   "transport": "stdio",
-  "command": "C:\\Users\\chumi\\.local\\bin\\uv.exe",
+  "command": "C:\\Coder\\tts-voice-cloning-OMNI\\.venv\\Scripts\\python.exe",
   "args": [
-    "run",
-    "--frozen",
-    "--extra",
-    "mcp",
-    "colin-studio-tts-mcp"
+    "-m",
+    "colin_studio_tts_mcp.server"
   ],
   "env": {},
   "cwd": "C:\\Coder\\tts-voice-cloning-OMNI",
@@ -68,6 +65,11 @@ Cấu hình upstream trên Windows:
   "idle_timeout_sec": 3600
 }
 ```
+
+Chạy `uv sync --extra mcp` khi cài đặt/cập nhật dependencies trước khi kết nối.
+Khởi chạy bằng module Python tránh giữ khóa console launcher `.exe` trên Windows
+khi nhiều phiên MCP cũ còn mở trong lúc nâng phiên bản. Nạp lại riêng upstream
+`colin-studio-tts` để thấy version và tool mới; không cần mở lại các dịch vụ khác.
 
 Desktop Coworker sẽ công bố tool dưới dạng `tts__health`,
 `tts__list_models`, v.v. Trong protocol của server, tên gốc không có prefix.
@@ -82,6 +84,9 @@ Desktop Coworker sẽ công bố tool dưới dạng `tts__health`,
 | `list_voices` | Liệt kê preset cố định, profile clone và voice design |
 | `start_text_generation` | Tạo job nền từ văn bản |
 | `start_file_generation` | Tạo job nền từ 1–100 file TXT/MD/SRT/EPUB; cấu hình sách qua `generation.epub` |
+| `list_file_runs` | Các lượt đã lưu của một file, thiết lập và lý do có/không thể tiếp tục |
+| `get_file_run` | Đọc snapshot thiết lập của lượt file; `source_file` chọn file trong lượt nhiều file |
+| `resume_file_run` | Tiếp tục theo snapshot cũ: CPU/Colab giữ job ID, local tạo lượt khôi phục dùng checkpoint |
 | `inspect_epub` | Xem trước EPUB và khoảng chương, không nạp model/sinh giọng |
 | `preview_epub_reading` | So sánh bản gốc/bản đọc/thay đổi, đếm nguồn/URL và chỉ vị trí chữ Hán |
 | `export_epub_reading` | Xuất TXT bản đọc, JSON báo cáo và nguồn MD theo bộ lọc, không tạo audio |
@@ -100,7 +105,7 @@ Desktop Coworker sẽ công bố tool dưới dạng `tts__health`,
 | `get_job` | Đọc trạng thái, tiến độ, lỗi và kết quả |
 | `list_jobs` | Đọc lịch sử job gần nhất |
 | `cancel_job` | Hủy an toàn job queued/running |
-| `retry_job` | Tạo job mới từ payload của job đã kết thúc |
+| `retry_job` | Local tạo job mới theo payload cũ; CPU/Colab tiếp tục cùng job chưa kết thúc |
 | `colab_status` | Xem tài khoản, quyền Google, runtime và hàng đợi Colab tự động |
 | `colab_configure` | Lưu tùy chọn Colab và import tệp OAuth Desktop |
 | `colab_auth_start` | Tạo liên kết Google cho lần cấp quyền và chờ callback |
@@ -132,6 +137,19 @@ Với [CPU máy khác](C:/Coder/tts-voice-cloning-OMNI/src/colin_remote_compute/
 ```
 
 Job CPU có tiền tố `cpu-job-`. Dùng `get_job` để theo dõi và `cpu_job_control(action="resume", job_id=...)` để tiếp tục sau khi xử lý lỗi. Có thể truyền `idempotency_key` vào tool `start_*` để tra lại yêu cầu sau khi mất kết nối.
+
+Từ **0.6.7**, ưu tiên `list_file_runs(source_file="C:/books/book.epub")`, rồi
+`get_file_run(run_id=..., source_file=...)` để kiểm tra giọng và thiết lập cũ.
+Chỉ gọi `resume_file_run(run_id=..., source_file=...)` khi `can_resume=true`;
+lưu `job_id` trả về và theo dõi bằng `get_job`. Tool không dùng thiết lập Studio
+hiện tại. `source_file` phải là đường dẫn tuyệt đối; cần chỉ rõ khi chọn một
+file trong lượt nhiều file. Cả lượt vẫn dùng cùng tác vụ CPU/Colab, bao gồm các
+file chưa hoàn tất khác. Local từ Qt hoặc MCP lưu snapshot trước khi chạy;
+khôi phục tạo job MCP mới và dùng lại checkpoint EPUB hợp lệ. Lượt đã hủy/đã xong
+không được tự tiếp tục; lịch sử cũ thiếu dữ liệu xác minh chỉ xem lại thiết lập.
+URL có thông tin truy cập được che trong `settings_snapshot` trả về; trường
+`redacted_fields` cho biết các giá trị đã che. Server dùng bản gốc cục bộ khi khôi phục.
+Xem [hướng dẫn chạy tiếp](file-queue-resume.md).
 
 Để chia một job qua nhiều máy, gửi `generation.remote_compute={"kind":"cpu_pool","backend":"cpu"}` với `generation.runtime_target="remote"`. Tab **Máy CPU** lưu các máy tham gia và giới hạn đồng thời. `cpu_worker_status` trả `pool_enabled` cho mỗi máy và `cpu_pool_limit` cho nhóm. `cpu_worker_control` dùng `include_pool` hoặc `exclude_pool` để thay đổi danh sách tham gia.
 

@@ -54,7 +54,10 @@ def build_history_restore_plan(
 
 
 def restore_setting_mismatches(
-    expected: GenerationSettings, actual: GenerationSettings
+    expected: GenerationSettings,
+    actual: GenerationSettings,
+    *,
+    semantic_defaults: bool = False,
 ) -> tuple[str, ...]:
     """Fields a GUI failed to apply, excluding values restored elsewhere."""
     excluded = {
@@ -68,6 +71,25 @@ def restore_setting_mismatches(
     }
     expected_values = expected.to_snapshot()
     actual_values = actual.to_snapshot()
+    if semantic_defaults:
+        expected_request, actual_request = (
+            expected.to_request("x"),
+            actual.to_request("x"),
+        )
+        for name in ("epub_options", "narrative_pacing"):
+            expected_values[name] = getattr(expected_request, name).model_dump(
+                mode="json"
+            )
+            actual_values[name] = getattr(actual_request, name).model_dump(mode="json")
+        # None means inherit the application policy; the numeric UI shows its
+        # default value. Continue still executes the unmodified saved snapshot.
+        excluded.update(
+            key
+            for key, value in expected_values.items()
+            if key.startswith("gpu_") and value is None
+        )
+        if not expected.pronunciation_enabled and not actual.pronunciation_enabled:
+            excluded.add("pronunciation_preset_ids")
     return tuple(
         key
         for key, value in expected_values.items()

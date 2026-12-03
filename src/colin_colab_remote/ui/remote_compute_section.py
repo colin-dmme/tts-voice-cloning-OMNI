@@ -52,6 +52,7 @@ class RemoteComputeGroup(QWidget):
         self._allow_colab = True
         self._pc_profile_id = ""
         self._probe_target: tuple[str, str, str] | None = None
+        self._saved_target = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -133,6 +134,15 @@ class RemoteComputeGroup(QWidget):
             self._reset_status()
 
     def _reset_status(self) -> None:
+        if self._saved_target is not None:
+            names = list(self._saved_target.get("machines", []))
+            if self._saved_target.get("include_local"):
+                names.insert(0, "CPU máy này")
+            text = "Máy của lượt đã lưu: " + (", ".join(names) or "Theo lượt đã lưu")
+            if self._saved_target.get("limit"):
+                text += f" · tối đa {self._saved_target['limit']} máy."
+            self.status.setText(text)
+            return
         if self._choice == CPU_POOL_CHOICE:
             document = self.store.load()
             names = [item.label for item in document.profiles if item.is_pc and item.enabled and item.pool_enabled]
@@ -145,6 +155,10 @@ class RemoteComputeGroup(QWidget):
     @property
     def include_local(self) -> bool:
         return self._choice == CPU_POOL_CHOICE and self.local_cpu.isChecked()
+
+    def set_saved_target(self, target):
+        self._saved_target = target
+        self._reset_status()
 
     def set_include_local(self, enabled: bool) -> None:
         # Restoring a job's settings must not change the live machine policy.

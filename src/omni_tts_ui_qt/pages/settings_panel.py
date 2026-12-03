@@ -404,6 +404,9 @@ class SettingsPanel(QScrollArea):
             else:
                 combo.setCurrentIndex(-1)
                 missing_selected = True
+        else:
+            combo.setCurrentIndex(-1)
+            combo.setPlaceholderText("Chưa chọn preset")
         combo.blockSignals(False)
         combo.setEnabled(combo.count() > 0)
         if combo.count() == 0 or missing_selected:
@@ -1641,7 +1644,9 @@ class SettingsPanel(QScrollArea):
             self.refresh_pronunciation_presets()
             preset_ids = data.get("pronunciation_preset_ids") or []
             selected_preset = preset_ids[0] if preset_ids else None
-            self._set_combo(self.pronunciation_combo, selected_preset)
+            self.pronunciation_combo.setCurrentIndex(
+                self.pronunciation_combo.findData(selected_preset) if selected_preset else -1
+            )
             self.pronunciation_section.set_active(
                 bool(
                     data.get("pronunciation_enabled", False)
@@ -1777,7 +1782,10 @@ class SettingsPanel(QScrollArea):
 
     def _load_gpu(self, data: dict) -> None:
         for _attribute, field, _label, _tooltip in self._gpu_rows:
-            self._set_number(getattr(self, _attribute), field, data)
+            value = data.get(field)
+            if value is None:
+                value = DEFAULT_GENERATION_PREFERENCES[field]
+            self._set_number(getattr(self, _attribute), field, {field: value})
 
     @staticmethod
     def _set_number(widget, field: str, data: dict) -> None:

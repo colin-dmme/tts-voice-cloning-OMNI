@@ -432,6 +432,34 @@ def retry_job(job_id: str) -> dict[str, Any]:
     return runtime.jobs.retry(job_id)
 
 
+@mcp.tool()
+def list_file_runs(source_file: str) -> dict[str, Any]:
+    """Liệt kê các lượt cũ của file, thiết lập đã dùng và lý do có/không thể tiếp tục; giống Hàng đợi file Qt."""
+    if not Path(source_file).is_absolute():
+        raise ValueError("File nguồn phải là đường dẫn tuyệt đối.")
+    runs = [run.public() for run in runtime.file_runs.list(Path(source_file))]
+    return {"count": len(runs), "runs": runs}
+
+
+@mcp.tool()
+def get_file_run(run_id: str, source_file: str | None = None) -> dict[str, Any]:
+    """Xem thiết lập đã lưu của lượt file. Chọn source_file khi một lượt CPU chứa nhiều file."""
+    if source_file is not None and not Path(source_file).is_absolute():
+        raise ValueError("File nguồn phải là đường dẫn tuyệt đối.")
+    return runtime.file_runs.get(run_id, source_file).public()
+
+
+@mcp.tool()
+def resume_file_run(run_id: str, source_file: str | None = None) -> dict[str, Any]:
+    """Tiếp tục theo thiết lập cũ, không lấy setting Studio hiện tại. CPU giữ job_id; local tạo lượt khôi phục có cache. Theo dõi bằng get_job."""
+    if source_file is not None and not Path(source_file).is_absolute():
+        raise ValueError("File nguồn phải là đường dẫn tuyệt đối.")
+    run = runtime.file_runs.validate_resume(run_id, source_file)
+    if run.managed_job_id:
+        return runtime.file_runs.client.resume_file_job(run.managed_job_id)
+    return runtime.jobs.start_saved_file_run(run)
+
+
 def main() -> None:
     mcp.run(transport="stdio")
 

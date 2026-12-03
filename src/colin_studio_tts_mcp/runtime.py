@@ -18,6 +18,22 @@ class McpRuntime:
         self._lock = RLock()
         self._controller: AppController | None = None
         self._jobs: McpJobManager | None = None
+        self._file_runs = None
+
+    @property
+    def file_runs(self):
+        with self._lock:
+            if self._file_runs is None:
+                from omni_tts_core.file_queue import FileQueueStore
+                from omni_tts_core.file_runs import FileRunService
+                from omni_tts_core.generation_history import GenerationHistoryStore
+
+                config = self.controller.service.settings.project_root / "config"
+                self._file_runs = FileRunService(
+                    FileQueueStore(config / "file_queue.sqlite3"),
+                    GenerationHistoryStore(config / "generation_history.sqlite3"),
+                )
+            return self._file_runs
 
     @property
     def controller(self) -> AppController:
@@ -39,7 +55,9 @@ class McpRuntime:
                     / "config"
                     / "mcp_jobs.sqlite3"
                 )
-                self._jobs = McpJobManager(controller, McpJobStore(database))
+                self._jobs = McpJobManager(
+                    controller, McpJobStore(database), file_runs=self.file_runs
+                )
             return self._jobs
 
     @property

@@ -25,6 +25,7 @@ PIPER_SYNC_PROTOCOL = 1
 HYBRID_CPU_PROTOCOL = 1
 POSTPROCESSING_PROTOCOL = 1
 SUBTITLE_TIMING_PROTOCOL = 2
+EPUB_CONTENT_PROTOCOL = 2
 
 
 def jsonable(value):
@@ -157,8 +158,12 @@ class ColabClient:
             selected = VoiceProfilePolicy(ModelRegistry()).resolve_audio_path(profile, payload["settings"]["model_id"])
             paths.append(str(selected))
         payload["input_hashes"] = {path: hashlib.sha256(Path(path).read_bytes()).hexdigest() for path in paths}
+        if kind == "files":
+            from omni_tts_core.file_runs import pronunciation_identity
+            payload["pronunciation_snapshot"] = pronunciation_identity(settings, payload["tasks"])
         self.ensure_daemon()
         self._require_subtitle_timing_support(payload["settings"])
+        self._require_epub_content_support(payload)
         if is_pc and target["kind"] == "cpu_pool":
             deadline = time.monotonic() + 4
             while self.store.state("supervisor", {}).get("cpu_pool_protocol") != CPU_POOL_PROTOCOL:
@@ -181,10 +186,22 @@ class ColabClient:
                 )
             time.sleep(0.05)
 
+    def _require_epub_content_support(self, payload):
+        content = payload.get("settings", {}).get("epub_options", {}).get("content", {})
+        if content.get("han_mode") != "skip" or not any(
+            Path(task["source_path"]).suffix.lower() == ".epub" for task in payload.get("tasks", [])
+        ):
+            return
+        if self.store.state("supervisor", {}).get("epub_content_protocol") != EPUB_CONTENT_PROTOCOL:
+            raise GenerationError("Bộ điều phối còn dùng bộ lọc EPUB cũ. Mở lại bộ điều phối trước khi tiếp tục lượt bỏ chữ Hán.")
+
     def control(self, job_id, action):
-        self.ensure_daemon()
         if action == "resume":
             record = self.store.get(job_id)
+            if record["kind"] == "files":
+                return self.resume_file_job(job_id)
+        self.ensure_daemon()
+        if action == "resume":
             if record["status"] not in TERMINAL:
                 self._require_subtitle_timing_support(record["payload"]["settings"])
         return public_job(self.store.control(job_id, action))
@@ -217,6 +234,27 @@ class ColabClient:
             self.store.set_state(job_id + ":postprocessing", {"music": music.model_dump()})
         self.store.control(job_id, "resume")
         return self.wait(job_id, progress_callback=progress_callback, cancel_event=cancel_event)
+
+    def resume_file_job(self, job_id):
+        record = self.store.get(job_id)
+        if record["kind"] != "files":
+            raise GenerationError("Lượt này không phải tác vụ file.")
+        if record["status"] in TERMINAL or record["status"] == "cancelling" or record["cancel_requested"]:
+            raise GenerationError("Lượt đã kết thúc hoặc đang hủy; không thể tiếp tục.")
+        from omni_tts_core.file_runs import validate_pronunciation_identity
+        validate_pronunciation_identity(record["payload"])
+        self.ensure_daemon()
+        self._require_subtitle_timing_support(record["payload"]["settings"])
+        self._require_epub_content_support(record["payload"])
+        if record["paused"] or record["status"] == "waiting":
+            record = self.store.control(job_id, "resume")
+        return public_job(record)
+
+    def resume_files(self, job_id, *, progress_callback=None, file_event_callback=None, cancel_event=None):
+        cursor = self.store.file_event_cursor(job_id)
+        self.resume_file_job(job_id)
+        return self.wait(job_id, progress_callback=progress_callback, file_event_callback=file_event_callback,
+                         cancel_event=cancel_event, file_event_after=cursor)
 
     def release(self):
         self.store.set_state("release_requested", True)
@@ -258,11 +296,11 @@ class ColabClient:
             "waiting": "Tác vụ cần kiểm tra trong bảng quản lý trước khi tiếp tục.",
         }.get(status, "Đang kiểm tra trạng thái tác vụ tạo giọng.")
 
-    def wait(self, job_id, *, progress_callback=None, cancel_event=None, file_event_callback=None):
+    def wait(self, job_id, *, progress_callback=None, cancel_event=None, file_event_callback=None, file_event_after=0):
         from omni_tts_core.progress import ProgressEvent
         last_update = None
         started = last_notice = time.monotonic()
-        last_file_event = 0
+        last_file_event = file_event_after
         last_event = 0
         work_dir = str(self.work_dir(job_id))
         while True:
@@ -329,13 +367,13 @@ def generate_text(text, settings, progress_callback=None, cancel_event=None):
     return GenerateSpeechResult.model_validate(result)
 
 
-def generate_files(tasks, settings, progress_callback=None, file_event_callback=None, cancel_event=None):
+def generate_files(tasks, settings, progress_callback=None, file_event_callback=None, cancel_event=None, *, request_key=None):
     from omni_tts_core.app_controller import FileGenerationOutcome, FileGenerationTask
     from omni_tts_core.file_queue import FileQueueStatus
     from omni_tts_shared.schemas import GenerateSpeechResult
     normalized = [task if isinstance(task, FileGenerationTask) else FileGenerationTask(task[0], task[1]) for task in tasks]
     client = ColabClient()
-    record = client.submit("files", {"tasks": normalized, "settings": settings})
+    record = client.submit("files", {"tasks": normalized, "settings": settings}, request_key)
     result = client.wait(record["job_id"], progress_callback=progress_callback, cancel_event=cancel_event,
                          file_event_callback=file_event_callback)
     outcomes = []

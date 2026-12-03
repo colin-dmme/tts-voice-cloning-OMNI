@@ -314,7 +314,8 @@ class EpubMcpTests(unittest.IsolatedAsyncioTestCase):
             service, engine = fake_service(root)
 
             def generate_files(
-                tasks, settings, progress_callback=None, cancel_event=None
+                tasks, settings, progress_callback=None, cancel_event=None,
+                file_event_callback=None,
             ):
                 return [
                     FileGenerationOutcome(

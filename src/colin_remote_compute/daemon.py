@@ -17,7 +17,7 @@ from colin_colab_remote.google_mcp import GoogleColabProvider, ProviderError
 from colin_colab_remote.lifecycle import ColabLifecycle
 from colin_colab_remote.settings import SettingsStore, data_root
 
-from .client import CPU_POOL_PROTOCOL, HYBRID_CPU_PROTOCOL, PIPER_SYNC_PROTOCOL, POSTPROCESSING_PROTOCOL, SUBTITLE_TIMING_PROTOCOL, jsonable
+from .client import CPU_POOL_PROTOCOL, EPUB_CONTENT_PROTOCOL, HYBRID_CPU_PROTOCOL, PIPER_SYNC_PROTOCOL, POSTPROCESSING_PROTOCOL, SUBTITLE_TIMING_PROTOCOL, jsonable
 from .broker.client import BrokerConnectionError
 from .broker.models import WorkerProfile
 from .context import ManagedExecution
@@ -71,7 +71,8 @@ class ColabSupervisor:
                                                 "piper_sync_protocol": PIPER_SYNC_PROTOCOL,
                                                 "hybrid_cpu_protocol": HYBRID_CPU_PROTOCOL,
                                                 "postprocessing_protocol": POSTPROCESSING_PROTOCOL,
-                                                "subtitle_timing_protocol": SUBTITLE_TIMING_PROTOCOL})
+                                                "subtitle_timing_protocol": SUBTITLE_TIMING_PROTOCOL,
+                                                "epub_content_protocol": EPUB_CONTENT_PROTOCOL})
             if self._active and not self._active.is_alive():
                 self._active = None
             if not self._active:
@@ -99,6 +100,9 @@ class ColabSupervisor:
         is_pc = False
         try:
             payload, job_id = job["payload"], job["job_id"]
+            if job["kind"] == "files":
+                from omni_tts_core.file_runs import validate_pronunciation_identity
+                validate_pronunciation_identity(payload)
             target = payload.get("remote_target", {})
             is_pc = target.get("kind") in PC_EXECUTION_KINDS
             if target.get("kind") == "cpu_pool":

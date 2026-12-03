@@ -131,6 +131,7 @@ class GenerationWorker(QThread):
         text: str = "",
         tasks: list[tuple[str, Path]] | None = None,
         managed_job_id: str = "",
+        managed_request_key: str | None = None,
         parent=None,
     ) -> None:
         super().__init__(parent)
@@ -140,6 +141,7 @@ class GenerationWorker(QThread):
         self._text = text
         self._tasks = tasks or []
         self._managed_job_id = managed_job_id
+        self._managed_request_key = managed_request_key
         self._cancel_event = Event()
 
     def request_cancel(self) -> None:
@@ -155,7 +157,12 @@ class GenerationWorker(QThread):
             self.file_event.emit(event)
 
         try:
-            if self._mode == "resume_text":
+            if self._mode == "resume_files":
+                from colin_remote_compute.client import ColabClient
+                result = ColabClient().resume_files(self._managed_job_id,
+                    progress_callback=on_progress, file_event_callback=on_file_event,
+                    cancel_event=self._cancel_event)
+            elif self._mode == "resume_text":
                 from colin_remote_compute.client import ColabClient
                 from omni_tts_shared.narrative_pacing import NarrativePacingOptions
                 from omni_tts_shared.schemas import GenerateSpeechResult
@@ -169,8 +176,9 @@ class GenerationWorker(QThread):
                     self._text, self._settings, on_progress, self._cancel_event
                 )
             else:
+                options = {"managed_request_key": self._managed_request_key} if self._managed_request_key else {}
                 result = self._controller.generate_files(
-                    self._tasks, self._settings, on_progress, on_file_event, self._cancel_event
+                    self._tasks, self._settings, on_progress, on_file_event, self._cancel_event, **options
                 )
         except GenerationCancelled:
             self.cancelled.emit()

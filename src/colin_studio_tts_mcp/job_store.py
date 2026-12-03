@@ -78,7 +78,7 @@ class McpJobStore:
             )
         return self.get(job_id)
 
-    def update(self, job_id: str, **changes: Any) -> dict[str, Any]:
+    def update(self, job_id: str, *, only_active: bool = False, **changes: Any) -> dict[str, Any]:
         allowed = {
             "status", "progress", "message", "result_json", "error",
             "started_at", "finished_at",
@@ -89,12 +89,13 @@ class McpJobStore:
         changes["updated_at"] = now_utc()
         assignments = ", ".join(f"{key}=?" for key in changes)
         values = [changes[key] for key in changes]
+        condition = " AND status IN ('queued','running','cancelling')" if only_active else ""
         with self._connect() as connection:
             cursor = connection.execute(
-                f"UPDATE mcp_jobs SET {assignments} WHERE job_id=?",
+                f"UPDATE mcp_jobs SET {assignments} WHERE job_id=?{condition}",
                 values + [job_id],
             )
-            if cursor.rowcount == 0:
+            if cursor.rowcount == 0 and not only_active:
                 raise KeyError(f"Không tìm thấy MCP job: {job_id}")
         return self.get(job_id)
 

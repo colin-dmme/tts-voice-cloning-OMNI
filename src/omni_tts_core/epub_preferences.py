@@ -1,7 +1,7 @@
 """Upgrade the former EPUB Han default once, while keeping later user choices."""
 
 HAN_DEFAULT_REVISION_KEY = "epub_han_default_revision"
-HAN_DEFAULT_REVISION = 1
+HAN_DEFAULT_REVISION = 2
 
 
 def migrate_epub_han_preferences(preferences: dict) -> dict:

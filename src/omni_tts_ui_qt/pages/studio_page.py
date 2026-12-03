@@ -69,6 +69,7 @@ from omni_tts_core.ui_presenters.history_columns import (
 )
 from omni_tts_core.ui_presenters.history_details import format_history_settings
 from omni_tts_core.ui_presenters.results import result_output_manifest
+from omni_tts_core.ui_presenters.settings_state import GenerationSettings
 from omni_tts_core.ui_presenters.search import matches_search
 from omni_tts_ui_qt.background import GenerationWorker
 from omni_tts_ui_qt.context import AppContext
@@ -172,6 +173,9 @@ class StudioPage(QWidget):
         self._text_work_dir: Path | None = None
         self._text_verified_units = 0
         self._queue_pronunciation_preset_names: dict[str, str] = {}
+        self._queue_settings_loading = False
+        self._queue_new_settings = None
+        self._queue_refreshing = False
         self.remote_switch_requested.connect(self._show_remote_switch_prompt)
         self.ctrl.set_remote_switch_confirm(self._confirm_remote_switch)
 
@@ -381,6 +385,7 @@ class StudioPage(QWidget):
         self.tabs = QTabWidget()
         self.tabs.addTab(self._build_text_tab(), "Văn bản")
         self.tabs.addTab(self._build_queue_tab(), "Hàng đợi file")
+        self.tabs.currentChanged.connect(self._queue_tab_changed)
         self.tabs.addTab(self._build_history_tab(), "Lịch sử")
         layout.addWidget(self.tabs, 1)
         return panel
@@ -729,6 +734,11 @@ class StudioPage(QWidget):
         self.queue_summary = QLabel("")
         self.queue_summary.setObjectName("hint")
         layout.addWidget(self.queue_summary)
+        from omni_tts_ui_qt.widgets.file_runs import FileRunsWidget
+        self.queue_runs = FileRunsWidget()
+        self.queue_runs.settings_selected.connect(self._show_saved_queue_settings)
+        self.queue_runs.resume_requested.connect(self._resume_queue_run)
+        layout.addWidget(self.queue_runs)
         action_bar = QHBoxLayout()
         self.queue_job_label = QLabel("Sẵn sàng")
         self.queue_job_label.setObjectName("hint")
@@ -775,6 +785,7 @@ class StudioPage(QWidget):
         self.queue_table.selectionModel().selectionChanged.connect(
             self._update_queue_output_buttons
         )
+        self.queue_table.selectionModel().selectionChanged.connect(self._queue_selection_changed)
         return widget
 
     def _build_history_tab(self) -> QWidget:
@@ -922,6 +933,10 @@ class StudioPage(QWidget):
         self._on_settings_changed()
 
     def _on_settings_changed(self) -> None:
+        if self._queue_settings_loading:
+            return
+        if self._queue_new_settings is not None:
+            self._queue_new_settings = self.settings_panel.current_settings().to_snapshot()
         self._settings_timer.start()
         self._schedule_pronunciation_preview()
 
@@ -1269,6 +1284,8 @@ class StudioPage(QWidget):
             QApplication.restoreOverrideCursor()
 
     def _refresh_queue(self) -> None:
+        from PySide6.QtCore import QItemSelectionModel
+        selected = set(self._selected_item_ids())
         status_filter = self.filter_combo.currentData() if hasattr(self, "filter_combo") else "all"
         needle = self.queue_search.text() if hasattr(self, "queue_search") else ""
         items = []
@@ -1280,7 +1297,17 @@ class StudioPage(QWidget):
             if not matches_search(item.source_path.name, needle):
                 continue
             items.append(item)
-        self.queue_model.set_items(items, self._queue_pronunciation_preset_names)
+        self._queue_refreshing = True
+        try:
+            self.queue_model.set_items(items, self._queue_pronunciation_preset_names)
+            selection = self.queue_table.selectionModel()
+            for row, item in enumerate(items):
+                if item.item_id in selected or (not selected and len(items) == 1):
+                    selection.select(self.queue_model.index(row, 0),
+                        QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows)
+        finally:
+            self._queue_refreshing = False
+        self._queue_selection_changed()
         self._update_queue_output_buttons()
         total = sum(counts.values())
         done = counts.get(FileQueueStatus.DONE, 0)
@@ -1288,6 +1315,60 @@ class StudioPage(QWidget):
         self.queue_summary.setText(
             f"Hiển thị {len(items)}/{total} · Thành công {done} · Lỗi {failed}"
         )
+
+    def _queue_selection_changed(self, *_args):
+        if self._queue_refreshing:
+            return
+        ids = self._selected_item_ids()
+        try:
+            runs = self.queue.saved_runs(ids[0]) if len(ids) == 1 else []
+            self.queue_runs.set_runs(ids[0] if len(ids) == 1 else "", runs)
+            self.queue_runs.set_busy(self._queue_active, self.queue.active_managed_job_id)
+        except Exception as error:
+            self.queue_runs.settings_error(f"Không đọc được lượt đã lưu: {error}")
+
+    def _queue_tab_changed(self, index):
+        self._show_saved_queue_settings(self.queue_runs.selected_run if index == 1 else None)
+
+    def _show_saved_queue_settings(self, run):
+        if run is not None and hasattr(self, "tabs") and self.tabs.currentIndex() != 1:
+            return
+        if self._queue_settings_loading:
+            return
+        self._queue_settings_loading = True
+        if hasattr(self, "_settings_timer"):
+            self._settings_timer.stop()
+        try:
+            if run is None:
+                self.settings_panel.remote_compute_group.set_saved_target(None)
+                if self._queue_new_settings is not None:
+                    self.settings_panel.load_preferences(self._queue_new_settings)
+                    self._queue_new_settings = None
+                return
+            if self._queue_new_settings is None:
+                self._queue_new_settings = self.settings_panel.current_settings().to_snapshot()
+            self.settings_panel.load_preferences(run.settings_snapshot)
+            self.settings_panel.remote_compute_group.set_saved_target(run.execution or None)
+            mismatches = restore_setting_mismatches(run.settings, self.settings_panel.current_settings(), semantic_defaults=True)
+            if mismatches:
+                raise ValueError("Không hiển thị đúng thiết lập đã lưu: " + ", ".join(mismatches))
+        except Exception as error:
+            self.queue_runs.settings_error(str(error))
+        finally:
+            self._queue_settings_loading = False
+
+    def _resume_queue_run(self, run):
+        ids = self._selected_item_ids()
+        if run is None or len(ids) != 1:
+            return
+        try:
+            current = self.queue.file_runs.validate_resume(run.run_id, self.queue.store.get(ids[0]).source_path)
+            self._show_saved_queue_settings(current)
+            if self.queue_runs.has_error:
+                return
+            self.queue.resume(ids[0], current.run_id)
+        except Exception as error:
+            self.queue_runs.settings_error(str(error))
 
     def _queue_context_menu(self, position) -> None:
         index = self.queue_table.indexAt(position)
@@ -1629,7 +1710,10 @@ class StudioPage(QWidget):
 
     def _run_queue(self, scope: str) -> None:
         settings = self.settings_panel.current_settings()
-        self.queue.run(scope, settings, self._selected_item_ids())
+        try:
+            self.queue.run(scope, settings, self._selected_item_ids())
+        except Exception as error:
+            QMessageBox.warning(self, "Không chạy được hàng đợi", str(error))
 
     def _cancel(self) -> None:
         self.queue.cancel()
@@ -1647,6 +1731,7 @@ class StudioPage(QWidget):
 
     def _on_run_state(self, running: bool) -> None:
         self._queue_active = running
+        self.queue_runs.set_busy(running, self.queue.active_managed_job_id)
         self.cancel_button.setEnabled(running)
         for button in (self.run_button, self.run_selected_button, self.retry_button):
             button.setEnabled(not running)
@@ -1894,6 +1979,8 @@ class StudioPage(QWidget):
 
     def save_preferences(self, data: dict) -> None:
         self.settings_panel.save_preferences(data)
+        if self._queue_new_settings is not None:
+            data.update(GenerationSettings.from_snapshot(self._queue_new_settings).to_preferences())
         data["main_splitter_b64"] = bytes(self._splitter.saveState().toBase64()).decode("ascii")
         data["queue_status_filter"] = self.filter_combo.currentData()
         data["text_append_stem_suffix"] = self.text_suffix_check.isChecked()

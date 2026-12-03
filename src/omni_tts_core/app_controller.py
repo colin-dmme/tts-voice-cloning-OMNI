@@ -874,13 +874,15 @@ class AppController:
         progress_callback: ProgressCallback | None = None,
         file_event_callback: FileEventCallback | None = None,
         cancel_event: Event | None = None,
+        managed_request_key: str | None = None,
     ) -> list[FileGenerationOutcome]:
         if not tasks:
             raise OmniTtsError("Bạn chưa chọn file nguồn.")
         self.validate_license_for_model(settings.model_id)
         from colin_colab_remote.client import should_manage, generate_files
         if should_manage(settings):
-            return generate_files(tasks, settings, progress_callback, file_event_callback, cancel_event)
+            options = {"request_key": managed_request_key} if managed_request_key else {}
+            return generate_files(tasks, settings, progress_callback, file_event_callback, cancel_event, **options)
         outcomes: list[FileGenerationOutcome] = []
         normalized_tasks = [
             task

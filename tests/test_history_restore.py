@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from pathlib import Path
 import tempfile
 import unittest
+from dataclasses import replace
+from pathlib import Path
 
 from omni_tts_core.file_queue import FileQueueOutputManifest
 from omni_tts_core.generation_history import GenerationHistoryEntry, HistoryStatus
@@ -13,6 +14,27 @@ from omni_tts_core.history_restore import (
 from omni_tts_core.ui_presenters.history_details import format_history_settings
 from omni_tts_core.ui_presenters.settings_state import GenerationSettings
 from omni_tts_shared.errors import OmniTtsError
+
+
+def test_file_preview_accepts_expanded_defaults_but_detects_real_setting_changes():
+    saved = GenerationSettings(
+        speed=1.2, epub_options={"content": {"han_mode": "skip"}}
+    )
+    request = saved.to_request("x")
+    shown = replace(
+        saved,
+        gpu_start_temperature_c=75,
+        pronunciation_preset_ids=["inactive"],
+        epub_options=request.epub_options.model_dump(mode="json"),
+        narrative_pacing=request.narrative_pacing.model_dump(mode="json"),
+    )
+    assert not restore_setting_mismatches(saved, shown, semantic_defaults=True)
+    assert "speed" in restore_setting_mismatches(
+        saved, replace(shown, speed=1.0), semantic_defaults=True
+    )
+    assert "gpu_start_temperature_c" in restore_setting_mismatches(
+        replace(saved, gpu_start_temperature_c=60), shown, semantic_defaults=True
+    )
 
 
 def _entry(**overrides) -> GenerationHistoryEntry:

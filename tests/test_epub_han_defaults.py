@@ -17,6 +17,22 @@ def test_new_requests_default_to_skipping_han():
     )
 
 
+def test_old_history_default_is_repaired_once_without_changing_snapshot():
+    from omni_tts_core.epub_preferences import migrate_epub_han_preferences
+    from omni_tts_core.ui_presenters.settings_state import GenerationSettings
+
+    original = {
+        "epub_han_default_revision": 1,
+        "epub_options": {"content": {"han_mode": "prefer_vietnamese"}},
+    }
+    saved = GenerationSettings.from_snapshot(original)
+    migrated = migrate_epub_han_preferences(original)
+    assert migrated["epub_options"]["content"]["han_mode"] == "skip"
+    assert saved.epub_options["content"]["han_mode"] == "prefer_vietnamese"
+    migrated["epub_options"]["content"]["han_mode"] = "prefer_vietnamese"
+    assert migrate_epub_han_preferences(migrated) == migrated
+
+
 @pytest.mark.parametrize("preferences_class", [QtPreferences, TkinterPreferences])
 @pytest.mark.parametrize("old_mode", ["prefer_vietnamese", "warn", "keep", "skip"])
 def test_old_default_migrates_once_and_later_choice_persists(

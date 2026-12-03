@@ -8,6 +8,9 @@ its logic is unit-testable.
 from __future__ import annotations
 
 from pathlib import Path
+import json
+from dataclasses import replace
+from uuid import uuid4
 
 from PySide6.QtCore import QObject, QThreadPool, Signal
 
@@ -53,6 +56,7 @@ class QueueController(QObject):
         history_store: GenerationHistoryStore | None = None,
         parent=None,
         store: FileQueueStore | None = None,
+        run_service=None,
     ) -> None:
         super().__init__(parent)
         self.context = context
@@ -61,6 +65,13 @@ class QueueController(QObject):
         self._worker: GenerationWorker | None = None
         self._active_settings: GenerationSettings | None = None
         self._active_settings_payload: dict | None = None
+        self._file_run_service = run_service
+        self._active_run_ids = {}
+        self._active_managed_job_id = ""
+        self._managed_view_state = None
+        self._resume_event_paths = None
+        self._completed_item_ids = set()
+        self._control_task = None
         recovered = self.store.recover_and_validate()
         if recovered:
             self.log.emit(f"Đã khôi phục {recovered} mục hàng đợi sau lần đóng trước.")
@@ -251,6 +262,27 @@ class QueueController(QObject):
     def is_running(self) -> bool:
         return self._worker is not None and self._worker.isRunning()
 
+    @property
+    def active_managed_job_id(self):
+        return self._active_managed_job_id
+
+    @property
+    def file_runs(self):
+        if self._file_run_service is None:
+            from omni_tts_core.file_runs import FileRunService
+            self._file_run_service = FileRunService(self.store, self.history_store)
+        return self._file_run_service
+
+    def saved_runs(self, item_id):
+        return self.file_runs.list(self.store.get(item_id).source_path)
+
+    @staticmethod
+    def _effective_settings(settings, task):
+        if task.pronunciation is None:
+            return settings
+        return replace(settings, pronunciation_enabled=task.pronunciation.enabled,
+                       pronunciation_preset_ids=list(task.pronunciation.preset_ids))
+
     def run(self, scope: str, settings: GenerationSettings, selected_ids: list[str]) -> None:
         if self.is_running():
             self.log.emit("Hàng đợi đang chạy.")
@@ -259,17 +291,93 @@ class QueueController(QObject):
         if not tasks:
             self.log.emit("Không có file phù hợp để chạy.")
             return
+        self._start_tasks(tasks, settings)
+
+    def _start_tasks(self, tasks, settings, *, resumed_from=""):
+        from colin_colab_remote.client import should_manage
+        request_key = "file-queue-" + uuid4().hex if should_manage(settings) else None
+        self._active_run_ids = {}
+        try:
+            for task in tasks:
+                self._active_run_ids[task.item_id] = self.file_runs.snapshots.capture(
+                    task.item_id, task.source_path, self._effective_settings(settings, task),
+                    request_key=request_key or "", resumed_from=resumed_from,
+                )
+        except Exception:
+            for run_id in self._active_run_ids.values():
+                self.file_runs.snapshots.update(run_id, status="failed")
+            self._active_run_ids = {}
+            raise
+        self._active_managed_job_id = ""
+        self._resume_event_paths = None
+        self._completed_item_ids = set()
         self._active_settings = settings
         self._active_settings_payload = self._settings_payload(settings)
-        self._worker = GenerationWorker(self.context.controller, "files", settings, tasks=tasks)
+        self._worker = GenerationWorker(self.context.controller, "files", settings, tasks=tasks,
+                                        managed_request_key=request_key)
+        self._launch_worker(f"Đang chạy {len(tasks)} file…")
+
+    def _launch_worker(self, message):
         self._worker.file_event.connect(self._on_file_event)
         self._worker.progress_event.connect(self._on_progress)
         self._worker.completed.connect(self._on_completed)
         self._worker.failed.connect(self._on_failed)
         self._worker.cancelled.connect(self._on_cancelled)
-        self.worker_status.emit("processing", f"Đang chạy {len(tasks)} file…")
+        self.worker_status.emit("processing", message)
         self.run_state_changed.emit(True)
         self._worker.start()
+        self.items_changed.emit()
+
+    def resume(self, item_id, run_id):
+        from omni_tts_core.file_queue import path_key
+        from colin_remote_compute.daemon import restore_settings
+        run = self.file_runs.validate_resume(run_id, self.store.get(item_id).source_path)
+        if self.is_running():
+            if run.managed_job_id != self._active_managed_job_id or run.status != "paused":
+                raise OmniTtsError("Hàng đợi đang theo dõi một lượt. Chờ lượt đó dừng trước khi tiếp tục lượt khác.")
+            if self._control_task is not None:
+                return
+            self._control_task = FunctionTask(lambda: self.file_runs.client.resume_file_job(run.managed_job_id))
+            self._control_task.signals.completed.connect(lambda _result: self._resume_control_finished())
+            self._control_task.signals.failed.connect(self._resume_control_finished)
+            QThreadPool.globalInstance().start(self._control_task)
+            return
+        if not run.managed_job_id:
+            task = FileGenerationTask(item_id, run.source_path, PronunciationSelection(
+                enabled=run.settings.pronunciation_enabled, preset_ids=run.settings.pronunciation_preset_ids))
+            self._start_tasks([task], run.settings, resumed_from=self.file_runs.snapshots.recovery_root(run.run_id))
+            return
+        job = self.file_runs.client.store.get(run.managed_job_id)
+        settings = restore_settings(job["payload"]["settings"])
+        existing = {path_key(item.source_path): item for item in self.store.list_items()}
+        self._active_run_ids, self._resume_event_paths = {}, {}
+        self._completed_item_ids = set()
+        for task in job["payload"]["tasks"]:
+            source = Path(task["source_path"])
+            current = existing.get(path_key(source))
+            if current is None:
+                continue
+            self._resume_event_paths[path_key(source)] = current.item_id
+            captured = next((r for r in self.file_runs.saved_runs_for_job(source, run.managed_job_id)), None)
+            if captured is None:
+                saved = self.file_runs.get(run.managed_job_id, source)
+                captured = self.file_runs.snapshots.capture(current.item_id, source, saved.settings)
+                self.file_runs.snapshots.update(captured, managed_job_id=run.managed_job_id)
+            self._active_run_ids[current.item_id] = captured
+        self._active_managed_job_id = run.managed_job_id
+        self._active_settings = settings
+        self._active_settings_payload = self._settings_payload(settings)
+        self._worker = GenerationWorker(self.context.controller, "resume_files", settings,
+                                        managed_job_id=run.managed_job_id)
+        if self.store.get(item_id).status != FileQueueStatus.RUNNING:
+            self.store.mark_running(item_id)
+        self._launch_worker("Đang tiếp tục lượt đã lưu…")
+
+    def _resume_control_finished(self, error=""):
+        self._control_task = None
+        if error:
+            self.log.emit(str(error))
+        self.items_changed.emit()
 
     def cancel(self) -> None:
         if self._worker is not None and self._worker.isRunning():
@@ -339,6 +447,16 @@ class QueueController(QObject):
     # --- Worker event handlers ---------------------------------------------
 
     def _on_file_event(self, event: FileGenerationEvent) -> None:
+        if self._resume_event_paths is not None:
+            from omni_tts_core.file_queue import path_key
+            mapped = self._resume_event_paths.get(path_key(event.source_path))
+            if mapped is None:
+                return
+            event = replace(event, item_id=mapped)
+        run_id = self._active_run_ids.get(event.item_id)
+        if run_id:
+            status = "succeeded" if event.status == FileQueueStatus.DONE else event.status.value
+            self.file_runs.snapshots.update(run_id, status=status)
         if event.status == FileQueueStatus.RUNNING:
             current = self.store.get(event.item_id)
             if current.status != FileQueueStatus.RUNNING:
@@ -354,6 +472,9 @@ class QueueController(QObject):
             else:
                 self.store.update_detail(event.item_id, event.message)
         elif event.status == FileQueueStatus.DONE and event.result is not None:
+            if event.item_id in self._completed_item_ids:
+                return
+            self._completed_item_ids.add(event.item_id)
             manifest = results.result_output_manifest(event.result)
             self.store.mark_done(
                 event.item_id,
@@ -392,6 +513,20 @@ class QueueController(QObject):
             self._record_history(event, HistoryStatus.CANCELLED)
         self.items_changed.emit()
     def _on_progress(self, event) -> None:
+        refresh = False
+        if event.managed_job_id and event.managed_job_id != self._active_managed_job_id:
+            self._active_managed_job_id = event.managed_job_id
+            for run_id in self._active_run_ids.values():
+                self.file_runs.snapshots.update(run_id, managed_job_id=event.managed_job_id)
+            refresh = True
+        if event.managed_job_id:
+            record = self.file_runs.client.store.get(event.managed_job_id)
+            state = (record["status"], record["paused"], record["cancel_requested"])
+            if state != self._managed_view_state:
+                self._managed_view_state = state
+                refresh = True
+        if refresh:
+            self.items_changed.emit()
         percent = (event.current / event.total) if event.total else 0.0
         if not event.log_only:
             self.progress.emit(percent, f"Toàn hàng đợi · {event.message}")
@@ -401,13 +536,31 @@ class QueueController(QObject):
             self.log.emit(event.message)
 
     def _on_completed(self, _outcomes) -> None:
+        if isinstance(_outcomes, dict) and self._resume_event_paths is not None:
+            from omni_tts_shared.schemas import GenerateSpeechResult
+            for outcome in _outcomes.get("files", []):
+                self._on_file_event(FileGenerationEvent(
+                    outcome["item_id"], Path(outcome["source_path"]), FileQueueStatus(outcome["status"]),
+                    result=GenerateSpeechResult.model_validate(outcome["result"]) if outcome.get("result") else None,
+                    error=outcome.get("error", ""),
+                ))
         self._finish("ready", "Hoàn tất hàng đợi.")
 
     def _on_failed(self, message: str) -> None:
+        for item_id, run_id in self._active_run_ids.items():
+            if item_id not in self._completed_item_ids:
+                self.file_runs.snapshots.update(run_id, status="failed")
+                if self.store.get(item_id).status == FileQueueStatus.RUNNING:
+                    self.store.mark_failed(item_id, message)
         self.log.emit(f"Lỗi hàng đợi: {message}")
         self._finish("error", "Hàng đợi dừng do lỗi.")
 
     def _on_cancelled(self) -> None:
+        for item_id, run_id in self._active_run_ids.items():
+            if item_id not in self._completed_item_ids:
+                self.file_runs.snapshots.update(run_id, status="cancelled")
+                if self.store.get(item_id).status == FileQueueStatus.RUNNING:
+                    self.store.mark_cancelled(item_id)
         self._finish("paused", "Đã hủy hàng đợi.")
 
     def _finish(self, status: str, message: str) -> None:
@@ -418,6 +571,10 @@ class QueueController(QObject):
         self._worker = None
         self._active_settings = None
         self._active_settings_payload = None
+        self._active_run_ids = {}
+        self._active_managed_job_id = ""
+        self._managed_view_state = None
+        self._resume_event_paths = None
         self.items_changed.emit()
 
     # --- Export helpers -----------------------------------------------------
@@ -437,6 +594,9 @@ class QueueController(QObject):
         settings = self._active_settings
         if settings is None:
             return
+        run_id = self._active_run_ids.get(event.item_id)
+        if run_id:
+            settings = GenerationSettings.from_snapshot(json.loads(self.file_runs.snapshots.get(run_id)["settings_json"]))
         item = self.store.get(event.item_id)
         self.history_store.record(
             mode="file",

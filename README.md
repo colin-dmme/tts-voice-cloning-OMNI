@@ -1,6 +1,14 @@
-# Colin TTS Local v0.6.6
+# Colin TTS Local v0.6.7
 
 App TTS local ưu tiên tiếng Việt, có lõi tách khỏi giao diện để sau này đổi Gradio sang CustomTkinter, PyQt6 hoặc giao diện khác mà không phải viết lại logic model.
+
+Phiên bản **0.6.7** thêm **Tiếp tục** ngay trong **Hàng đợi file**: chọn file,
+chọn **Lượt đã lưu**, rồi bấm **Tiếp tục**. Bảng bên phải hiện thiết lập của
+đúng lượt đó, kể cả giọng, nhịp nghỉ, nhạc, phụ đề và nhóm CPU đã dùng. Lượt CPU/Colab
+giữ nguyên mã tác vụ; lượt local bị gián đoạn dùng lại chương EPUB đã hoàn tất
+theo checkpoint hợp lệ. Xem lại lượt cũ không ghi đè mặc định cho lượt mới.
+MCP có cùng luồng qua `list_file_runs`, `get_file_run`, `resume_file_run`.
+Xem [hướng dẫn chạy tiếp sau gián đoạn](docs/file-queue-resume.md).
 
 Phiên bản **0.6.6** mặc định **Bỏ qua chữ Hán còn lại** khi đọc EPUB: dùng
 nghĩa Việt hoặc cách đọc đã có, rồi bỏ chữ Hán chưa xử lý trước khi tạo audio

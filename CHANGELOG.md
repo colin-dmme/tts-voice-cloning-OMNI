@@ -3,6 +3,37 @@
 Tất cả thay đổi đáng chú ý của Colin TTS Studio được ghi theo từng phiên bản
 trong file này. Dự án sử dụng phiên bản theo Semantic Versioning.
 
+## [0.6.7] - 2026-12-03
+
+### Added
+
+- Mục **Lượt đã lưu** và nút **Tiếp tục** trực tiếp trong **Hàng đợi file** Qt.
+  Chọn lượt cũ để hiện đúng thiết lập ở bên phải và tên các máy CPU đã chọn.
+- Lưu snapshot trước khi chạy file ở Qt và MCP; khôi phục lượt local lỗi/gián
+  đoạn theo cấu hình cũ, tận dụng checkpoint EPUB. CPU/Colab tiếp tục cùng job ID.
+- MCP `list_file_runs`, `get_file_run`, `resume_file_run` dùng chung dữ liệu và
+  quy tắc khôi phục với Qt; trả lý do không thể tiếp tục và che thông tin truy cập.
+
+### Fixed
+
+- Xem lượt cũ không lưu đè mặc định hoặc đổi cấu hình của tab Văn bản. Giữ lựa
+  chọn khi cập nhật tiến độ; nút Tiếp tục cập nhật khi tác vụ tạm dừng.
+- Khôi phục liên kết tác vụ nền bằng khóa yêu cầu nếu ứng dụng dừng trước phản
+  hồi đầu tiên; chặn hai lượt khôi phục local đồng thời và không tự hồi sinh lượt đã hủy.
+- Đối chiếu nguồn, mẫu giọng và preset trước khôi phục; tác vụ nền mới lưu
+  snapshot preset phát âm. Lượt lịch sử thiếu dữ liệu xác minh chỉ khôi phục thiết lập.
+- Đồng bộ kết quả file đã hoàn tất khi gắn lại tác vụ nền, không phát lại sự
+  kiện lỗi cũ và không để dòng hàng đợi kẹt trạng thái đang chạy sau lỗi/hủy.
+- Hủy MCP trước khi bắt đầu không khóa luồng hoặc giữ claim khôi phục; hủy
+  đồng thời lúc hoàn tất không ghi đè kết quả thành công.
+- Kiểm tra bộ lọc EPUB của bộ điều phối trước khi gửi/tiếp tục chế độ bỏ chữ Hán;
+  sửa một lần mặc định cảnh báo cũ có thể bị lịch sử bản trước ghi đè.
+
+### Documentation
+
+- Hướng dẫn thao tác ngay tại hàng đợi, khả năng chạy tiếp sau mất điện và các tool MCP mới.
+- Đồng bộ package, app, MCP và lockfile thành `0.6.7`.
+
 ## [0.6.6] - 2026-12-03
 
 ### Added

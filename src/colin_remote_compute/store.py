@@ -238,6 +238,10 @@ class ColabStore:
         with self.connect() as db:
             db.execute("INSERT INTO events(job_id,time,message,level) VALUES(?,?,?,?)", (job_id, now(), message, level))
 
+    def file_event_cursor(self, job_id: str) -> int:
+        with self.connect() as db:
+            return db.execute("SELECT COALESCE(MAX(id),0) FROM file_events WHERE job_id=?", (job_id,)).fetchone()[0]
+
     def read_events(self, job_id: str, after: int = 0) -> list[dict]:
         with self.connect() as db:
             rows = db.execute("SELECT id,time,message,level FROM events WHERE job_id=? AND id>? ORDER BY id LIMIT 200",

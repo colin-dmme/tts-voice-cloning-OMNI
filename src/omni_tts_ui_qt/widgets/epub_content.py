@@ -40,10 +40,15 @@ class EpubContentWidget(QGroupBox):
         self.han_mode = QComboBox()
         for label, value in [
             ("Dùng nghĩa Việt sẵn có; báo chữ Hán còn lại", "prefer_vietnamese"),
+            ("Bỏ qua chữ Hán còn lại", "skip"),
             ("Giữ chữ Hán và cảnh báo", "warn"),
             ("Giữ chữ Hán, không cảnh báo", "keep"),
         ]:
             self.han_mode.addItem(label, value)
+        self.han_mode.setToolTip(
+            "Bỏ qua chữ Hán còn lại: dùng nghĩa Việt hoặc cách đọc đã có, rồi bỏ chữ Hán chưa xử lý khỏi audio và SRT. "
+            "Phần đã bỏ được ghi trong báo cáo; EPUB gốc giữ nguyên."
+        )
         self.include_frontmatter = QCheckBox("Đọc phần giới thiệu / thuật ngữ")
         self.include_appendices = QCheckBox("Đọc phụ lục nội dung")
         self.include_technical_notes = QCheckBox("Đọc ghi chú kỹ thuật cuối sách")

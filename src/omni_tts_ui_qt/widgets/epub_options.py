@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
+    QHBoxLayout,
     QLabel,
     QListWidget,
     QMessageBox,
@@ -26,6 +27,9 @@ from PySide6.QtWidgets import (
 
 from omni_tts_shared.epub import EPUB_PAUSE_FIELDS, EpubOptions
 from omni_tts_shared.errors import ConfigError
+from omni_tts_core.ui_presenters.settings_state import SRT_GRANULARITY_CHOICES
+from omni_tts_core.ui_presenters.tooltips import tooltip
+from omni_tts_ui_qt.widgets.common import make_combo
 from omni_tts_ui_qt.widgets.chapter_music import ChapterMusicWidget
 from omni_tts_ui_qt.widgets.epub_break import EpubBreakWidget
 from omni_tts_ui_qt.widgets.epub_content import EpubContentWidget
@@ -220,7 +224,7 @@ class EpubOptionsWidget(QWidget):
 
 
 class EpubImportDialog(QDialog):
-    def __init__(self, book, options, parent=None, *, create_srt=False):
+    def __init__(self, book, options, parent=None, *, create_srt=False, srt_granularity="segment"):
         super().__init__(parent)
         self.book = book
         self.setWindowTitle("Nhập EPUB — xem trước nội dung đọc")
@@ -276,8 +280,16 @@ class EpubImportDialog(QDialog):
         splitter.setSizes([650, 650])
         layout.addWidget(splitter, 1)
         self.create_srt = QCheckBox("Xuất kèm phụ đề .srt khớp với audio")
+        self.create_srt.setToolTip(tooltip("output_srt"))
         self.create_srt.setChecked(create_srt)
-        layout.addWidget(self.create_srt)
+        self.srt_granularity = make_combo(SRT_GRANULARITY_CHOICES, srt_granularity)
+        self.srt_granularity.setToolTip(tooltip("srt_granularity"))
+        self.srt_granularity.setEnabled(create_srt)
+        self.create_srt.toggled.connect(self.srt_granularity.setEnabled)
+        subtitle_row = QHBoxLayout()
+        subtitle_row.addWidget(self.create_srt)
+        subtitle_row.addWidget(self.srt_granularity)
+        layout.addLayout(subtitle_row)
         if book.warnings:
             warning = QLabel("Lưu ý: " + "\n".join(book.warnings[:5]))
             warning.setWordWrap(True)

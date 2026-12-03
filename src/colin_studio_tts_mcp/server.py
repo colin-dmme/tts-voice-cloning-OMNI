@@ -24,6 +24,7 @@ from omni_tts_shared.narrative_pacing import NarrativePacingOptions
 from . import __version__
 from .contracts import (
     FileGenerationInput,
+    OutputOptions,
     TextGenerationInput,
     advanced_setting_fields,
 )
@@ -109,6 +110,20 @@ def get_generation_contract(model_id: str) -> dict[str, Any]:
         ],
         "provider_settings": [asdict(setting) for setting in policy.provider_settings],
         "advanced_fields": advanced_setting_fields(),
+        "output_options_schema": OutputOptions.model_json_schema(),
+        "output_defaults": OutputOptions().model_dump(),
+        "subtitle_note": (
+            "output.create_srt=true giữ .srt theo đoạn. Thêm output.srt_granularity='syllable' "
+            "để xuất .syllables.srt và .timing.json: tiếng Việt theo tiếng, tiếng Anh theo từ, "
+            "căn lời thực sự đọc với audio cuối cùng, giữ khoảng nghỉ. Số VI được viết bằng chữ; "
+            "EN cần tự viết số bằng chữ nếu model không hỗ trợ chữ số. "
+            "Chỉ VI/EN; căn chỉnh CPU, cần extra alignment và tải model vào cache cục bộ lần đầu, "
+            "không upload audio. Mốc chịu độ phân giải model. Kết quả có syllable_srt_path, "
+            "timing_json_path, item_syllable_srt_paths, item_timing_json_paths."
+            " Nếu một số tiếng không đủ tin cậy, job vẫn hoàn tất với subtitle_alignment_status='partial', "
+            "subtitle_unaligned_token_count và subtitle_alignment_warnings. JSON v2 giữ tiếng chưa căn được "
+            "với status='unaligned', start_seconds/end_seconds=null; SRT chi tiết bỏ qua các tiếng này."
+        ),
         "source_formats": ["txt", "md", "srt", "epub"],
         "epub_options_schema": EpubOptions.model_json_schema(),
         "epub_defaults": EpubOptions().model_dump(),

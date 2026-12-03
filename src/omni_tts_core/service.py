@@ -40,6 +40,9 @@ from omni_tts_core.provider_options import (
 from omni_tts_core.runtime_status import RuntimeStatusService
 from omni_tts_core.setup_tasks import SetupService
 from omni_tts_core.subtitles.srt_builder import write_srt
+from omni_tts_core.subtitles.syllable_export import (
+    alignment_notice, fine_paths, invalidate_fine_artifacts, timing_result_summary,
+)
 from omni_tts_core.text.splitter import split_text
 from omni_tts_core.text.punctuation_pauses import (
     PauseRange,
@@ -776,6 +779,8 @@ class TtsService:
 
         paragraph_audio_segments = []
         timings: list[SegmentTiming] = []
+        spoken_texts: list[list[str]] = []
+        original_sources: list[tuple[str, int]] = []
         current_seconds = 0.0
         sample_rate = 24000
         chunk_cursor = 0
@@ -840,6 +845,11 @@ class TtsService:
                 window_cursor += segment_chunk_count
                 if not segment_windows:
                     continue
+                speech_start = chunk_cursor - len(unit_chunks) + window_cursor - segment_chunk_count
+                spoken_texts.append([r.text for r in engine_requests[
+                    speech_start : speech_start + segment_chunk_count
+                ]])
+                original_sources.append((unit["unit"].text, unit["unit"].index))
                 timings.append(
                     SegmentTiming(
                         index=len(timings) + 1,
@@ -926,17 +936,47 @@ class TtsService:
             request.output_audio_format,
             request.mp3_bitrate_kbps,
         )
+        invalidate_fine_artifacts(audio_path)
         if request.output_srt and srt_path is not None:
             write_srt(srt_path, timings)
 
+        syllable_srt_path = timing_json_path = None
+        if request.output_srt and request.srt_granularity == "syllable":
+            from omni_tts_core.subtitles.syllable_export import AlignmentWindow, export_syllable_subtitles
+            from omni_tts_core.subtitles.spoken_projection import project_engine_text
+            emit_progress(progress_callback, "Đang căn mốc từng tiếng trên CPU (lần đầu có thể tải model)…", 0, len(timings))
+            try:
+                syllable_srt_path, timing_json_path = export_syllable_subtitles(
+                    combined, sample_rate,
+                    [AlignmentWindow(t.start_seconds, t.end_seconds, original,
+                                     " ".join(project_engine_text(piece, request.language, spec, request.provider_options)
+                                              for piece in spoken), t.index,
+                                     source_unit_index=source_index)
+                     for t, spoken, (original, source_index) in zip(timings, spoken_texts, original_sources)],
+                    request.language, srt_path, cancel_event,
+                    progress_callback=lambda done, total: emit_progress(
+                        progress_callback, f"Đã căn mốc tiếng {done}/{total} đoạn…", done, total),
+                )
+            except ConfigError as exc:
+                raise ConfigError(f"Đã lưu audio {audio_path} và SRT đoạn {srt_path}. "
+                                  f"Xuất mốc từng tiếng chưa hoàn tất: {exc}") from exc
+
+        alignment_summary = timing_result_summary(timing_json_path)
+        notice = alignment_notice(alignment_summary)
+        if notice:
+            emit_progress(progress_callback, notice, 1, 1)
         return GenerateSpeechResult(
             job_id=job_id,
             audio_path=audio_path,
             srt_path=srt_path,
+            syllable_srt_path=syllable_srt_path,
+            timing_json_path=timing_json_path,
+            **alignment_summary,
             job_dir=job_dir,
             segment_count=len(timings),
             duration_seconds=final_duration,
-            message="Đã tạo audio và SRT." if request.output_srt else "Đã tạo audio.",
+            message=("Đã tạo audio và SRT." if request.output_srt else "Đã tạo audio.")
+                    + (" " + notice if notice else ""),
             pacing_report_path=pacing_report_path,
             pronunciation_report_path=pronunciation_report_path,
             pronunciation_snapshot_hash=pronunciation_analysis.snapshot_hash,
@@ -1077,6 +1117,9 @@ class TtsService:
 
     def _ensure_request_can_generate(self, request: GenerateSpeechRequest, spec: ModelSpec) -> None:
         _validate_request_for_model(request, spec)
+        if request.output_srt and request.srt_granularity == "syllable":
+            from omni_tts_core.subtitles.ctc_alignment import validate_alignment_support
+            validate_alignment_support(request.language)
         uses_remote_compute = request.runtime_target == "remote"
         if not uses_remote_compute and not self.storage.is_installed(spec):
             if spec.provider in ("vieneu", "valtec"):
@@ -1413,6 +1456,9 @@ class TtsService:
                 request,
             )
             remember_saved(job_index, audio_path, audio_duration, segment_count)
+            if job_index == 1:
+                # The virtual/merged timeline also changes when any split audio changes.
+                invalidate_fine_artifacts(output_dir / f"{output_stem}.srt")
             emit_progress(
                 progress_callback,
                 f"Hoàn tất file {job_index}/{len(split_jobs)}.",
@@ -1462,10 +1508,52 @@ class TtsService:
             srt_path = output_dir / f"{output_stem}.srt"
             write_srt(srt_path, timeline_segments)
 
+        syllable_srt_path = timing_json_path = None
+        item_syllable_srt_paths, item_timing_json_paths = [], []
+        if request.output_srt and request.srt_granularity == "syllable":
+            import json
+            from omni_tts_core.subtitles.ctc_alignment import CtcAligner
+            from omni_tts_core.subtitles.spoken_projection import project_engine_text
+            from omni_tts_core.subtitles.syllable_export import (
+                AlignmentWindow, combine_timing_documents, export_syllable_subtitles,
+            )
+            aligner, documents = CtcAligner(request.language), []
+            for index, (job, window, audio_path) in enumerate(zip(split_jobs, timeline_segments, audio_paths), 1):
+                check_cancel(cancel_event)
+                emit_progress(progress_callback, f"Đang căn mốc từng tiếng file {index}/{len(split_jobs)}…", index - 1, len(split_jobs))
+                start = job["start_index"]
+                combined, rate, _ = self._build_split_job_audio(job, batch_results[start:start + job["count"]], request)
+                try:
+                    spoken = " ".join(project_engine_text(r.text, request.language, spec, request.provider_options)
+                                      for r in engine_requests[start:start + job["count"]])
+                    fine, detail = export_syllable_subtitles(
+                        combined, rate, [AlignmentWindow(0, len(combined) / rate, job["unit"].text, spoken)],
+                        request.language, audio_path.with_suffix(".srt"), cancel_event, aligner=aligner,
+                    )
+                except ConfigError as exc:
+                    raise ConfigError(f"Đã lưu audio trong {output_dir} và SRT đoạn {srt_path}. "
+                                      f"Xuất mốc tiếng file {index} chưa hoàn tất: {exc}") from exc
+                item_syllable_srt_paths.append(fine)
+                item_timing_json_paths.append(detail)
+                documents.append((json.loads(detail.read_text(encoding="utf-8")), window.start_seconds))
+            syllable_srt_path, timing_json_path = combine_timing_documents(
+                documents, srt_path, timeline_segments[-1].end_seconds,
+                timeline="audio" if joined_audio_path else "concatenated_split_files",
+            )
+
+        alignment_summary = timing_result_summary(timing_json_path)
+        notice = alignment_notice(alignment_summary)
+        if notice:
+            emit_progress(progress_callback, notice, 1, 1)
         return GenerateSpeechResult(
             job_id=job_id,
             audio_path=joined_audio_path or audio_paths[0],
             srt_path=srt_path,
+            syllable_srt_path=syllable_srt_path,
+            timing_json_path=timing_json_path,
+            item_syllable_srt_paths=item_syllable_srt_paths,
+            item_timing_json_paths=item_timing_json_paths,
+            **alignment_summary,
             job_dir=job_dir,
             segment_count=total_segments,
             duration_seconds=joined_duration or total_duration,
@@ -1473,7 +1561,7 @@ class TtsService:
                 f"Đã tạo {len(audio_paths)} file audio riêng và file tổng."
                 if joined_audio_path
                 else f"Đã tạo {len(audio_paths)} file audio riêng."
-            ),
+            ) + (" " + notice if notice else ""),
             item_audio_paths=audio_paths,
             item_srt_paths=[],
             pronunciation_report_path=pronunciation_report_path,
@@ -1502,6 +1590,7 @@ class TtsService:
             request.output_audio_format,
             request.mp3_bitrate_kbps,
         )
+        invalidate_fine_artifacts(audio_path)
 
         return audio_path, audio_duration, segment_count
 
@@ -1523,10 +1612,14 @@ class TtsService:
             audio_segments.append(result.audio)
 
         spec = self.registry.get(request.model_id)
+        if "chunk_pauses_ms" not in job:
+            # Random pauses must be sampled once. Save, join and alignment all
+            # rebuild this PCM and must use exactly the same sample clock.
+            job["chunk_pauses_ms"] = _chunk_pause_values(request, spec, chunks)
         combined = concatenate_segments_with_pauses(
             audio_segments,
             sample_rate,
-            _chunk_pause_values(request, spec, chunks),
+            job["chunk_pauses_ms"],
             _chunk_crossfade_ms(request, spec),
         )
         rhythm = job.get("rhythm")
@@ -1573,6 +1666,7 @@ class TtsService:
             request.output_audio_format,
             request.mp3_bitrate_kbps,
         )
+        invalidate_fine_artifacts(output_path)
         return duration_seconds(combined, sample_rate)
 
 
@@ -2092,12 +2186,14 @@ def _available_output_pair(
     audio_path = _audio_output_path(output_dir, stem, output_audio_format)
     srt_path = output_dir / f"{stem}.srt" if output_srt else None
     srt_available = srt_path is None or not srt_path.exists()
-    if overwrite or (not audio_path.exists() and srt_available):
+    fine_available = not any(path.exists() for path in fine_paths(audio_path))
+    if overwrite or (not audio_path.exists() and srt_available and fine_available):
         return audio_path, srt_path
     for index in range(1, 1000):
         audio_candidate = _audio_output_path(output_dir, f"{stem}_{index}", output_audio_format)
         srt_candidate = output_dir / f"{stem}_{index}.srt" if output_srt else None
         srt_candidate_available = srt_candidate is None or not srt_candidate.exists()
-        if not audio_candidate.exists() and srt_candidate_available:
+        fine_candidate_available = not any(path.exists() for path in fine_paths(audio_candidate))
+        if not audio_candidate.exists() and srt_candidate_available and fine_candidate_available:
             return audio_candidate, srt_candidate
     raise ConfigError(f"Không tìm được tên file trống trong: {output_dir}")

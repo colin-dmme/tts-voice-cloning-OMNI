@@ -1105,10 +1105,14 @@ class StudioPage(QWidget):
         try:
             book = read_epub(Path(filename))
             dialog = EpubImportDialog(book, self.settings_panel.epub_options.options(), self,
-                                      create_srt=self.settings_panel.output_srt.isChecked())
+                                      create_srt=self.settings_panel.output_srt.isChecked(),
+                                      srt_granularity=self.settings_panel.srt_granularity.currentData())
             if dialog.exec() == QDialog.DialogCode.Accepted:
                 self.settings_panel.epub_options.set_options(dialog.editor.options())
                 self.settings_panel.output_srt.setChecked(dialog.create_srt.isChecked())
+                self.settings_panel._set_combo(
+                    self.settings_panel.srt_granularity, dialog.srt_granularity.currentData()
+                )
                 self.settings_panel._emit_changed()
                 self.queue.add_paths_async([Path(filename)])
                 self.tabs.setCurrentIndex(1)

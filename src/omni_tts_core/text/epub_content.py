@@ -29,6 +29,7 @@ CHANGE_LABELS = {
     "url_skip": "Bỏ địa chỉ URL / DOI",
     "url_domain": "Chỉ giữ tên miền",
     "han_reading": "Dùng cách đọc chữ Hán",
+    "han_skip": "Bỏ chữ Hán chưa có cách đọc",
     "existing_vietnamese_gloss": "Dùng nghĩa Việt đã có",
     "document_frontmatter": "Bỏ phần giới thiệu",
     "document_appendix": "Bỏ phụ lục",
@@ -234,6 +235,7 @@ def prepare_epub(book, options: EpubOptions | None = None) -> EpubReadingPlan:
         "urls_filtered": 0,
         "glosses_used": 0,
         "custom_han_readings_used": 0,
+        "han_characters_skipped": 0,
         "han_blocks": 0,
         "han_characters": 0,
     }
@@ -269,7 +271,7 @@ def prepare_epub(book, options: EpubOptions | None = None) -> EpubReadingPlan:
                     "links": urls,
                 }
             )
-        if policy.han_mode == "prefer_vietnamese":
+        if policy.han_mode in ("prefer_vietnamese", "skip"):
             before = text
 
             def gloss(match):
@@ -295,6 +297,18 @@ def prepare_epub(book, options: EpubOptions | None = None) -> EpubReadingPlan:
                 counts["custom_han_readings_used"] += occurrences
                 change(chapter, source_id, before, text, "han_reading")
         han = HAN.findall(text)
+        if han and policy.han_mode == "skip":
+            before = text
+            # Separate neighboring Vietnamese words rather than joining them.
+            text = HAN.sub(" ", text)
+            text = re.sub(r"\(\s*\)|（\s*）|\[\s*\]|\{\s*\}", " ", text)
+            text = re.sub(r"\s+([,.;:!?，。；：！？、])", r"\1", text)
+            text = " ".join(text.split())
+            if not re.search(r"\w", text, re.UNICODE):
+                text = ""
+            counts["han_characters_skipped"] += len(han)
+            change(chapter, source_id, before, text, "han_skip")
+            han = []
         if han:
             counts["han_blocks"] += 1
             counts["han_characters"] += len(han)
@@ -405,10 +419,12 @@ def prepare_epub(book, options: EpubOptions | None = None) -> EpubReadingPlan:
 
 
 def reading_summary(summary):
+    skipped = summary.get("han_characters_skipped", 0)
+    skipped_notice = f"Bỏ {skipped} chữ Hán · " if skipped else ""
     return (
         f"Đọc {summary['reading_chapters']}/{summary['selected_chapters']} phần · "
         f"Bỏ {summary['reference_groups_skipped']} nhóm nguồn · "
-        f"Xử lý {summary['urls_filtered']} URL · Còn {summary['han_characters']} chữ Hán"
+        f"Xử lý {summary['urls_filtered']} URL · {skipped_notice}Còn {summary['han_characters']} chữ Hán"
     )
 
 

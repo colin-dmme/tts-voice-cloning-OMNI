@@ -137,7 +137,8 @@ Mỗi đoạn nhạc chuyển có ba pha:
 - **Fade-in:** nhạc dâng dưới chữ cuối của đoạn trước, từ -40 lên -15 dB.
 - **Phần chỉ có nhạc:** nhạc lên mức đầy trong 0,5s sau khi giọng dứt.
 - **Fade-out:** đoạn sau bắt đầu đọc khi nhạc vẫn còn, rồi nhạc lặn từ -14 xuống
-  -45 dB.
+  -45 dB, sau đó 0,4s tắt hẳn (-90 dB) để phần còn lại của bài dài không còn
+  lẩn khuất dưới giọng.
 
 Mức nhạc được tính theo độ to của giọng (mặc định nhỏ hơn giọng 3,5 dB).
 

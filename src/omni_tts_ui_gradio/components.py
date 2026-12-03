@@ -3,6 +3,8 @@ from __future__ import annotations
 import gradio as gr
 
 from omni_tts_core.config import AppSettings
+from omni_tts_core.ui_presenters.settings_state import SRT_GRANULARITY_CHOICES
+from omni_tts_core.ui_presenters.tooltips import tooltip
 from omni_tts_shared.epub import EpubOptions
 from omni_tts_ui_gradio import handlers
 
@@ -162,7 +164,7 @@ def build_app() -> gr.Blocks:
                             content_skip_references = gr.Checkbox(label="Bỏ nguồn / tài liệu tham khảo",value=content_saved.skip_references)
                             content_url_mode = gr.Dropdown(label="Đường link",choices=[("Không đọc URL / DOI","skip"),("Chỉ đọc tên miền","domain"),("Đọc nguyên địa chỉ","read")],value=content_saved.url_mode)
                             content_read_notes = gr.Checkbox(label="Giữ ghi chú giải thích",value=content_saved.read_notes)
-                            content_han_mode = gr.Dropdown(label="Chữ Hán",choices=[("Dùng nghĩa Việt sẵn có + cảnh báo","prefer_vietnamese"),("Giữ và cảnh báo","warn"),("Giữ, không cảnh báo","keep")],value=content_saved.han_mode)
+                            content_han_mode = gr.Dropdown(label="Chữ Hán",choices=[("Dùng nghĩa Việt sẵn có + cảnh báo","prefer_vietnamese"),("Bỏ qua chữ Hán còn lại","skip"),("Giữ và cảnh báo","warn"),("Giữ, không cảnh báo","keep")],value=content_saved.han_mode)
                             content_frontmatter = gr.Checkbox(label="Đọc giới thiệu / thuật ngữ",value=content_saved.include_frontmatter)
                             content_appendices = gr.Checkbox(label="Đọc phụ lục nội dung",value=content_saved.include_appendices)
                             content_technical = gr.Checkbox(label="Đọc ghi chú kỹ thuật cuối sách",value=content_saved.include_technical_notes)
@@ -432,9 +434,20 @@ def build_app() -> gr.Blocks:
                         label="Tách dòng SRT/đoạn văn thành file riêng",
                         value=bool(preferences.get("split_output", True)),
                     )
-                    output_srt = gr.Checkbox(
-                        label="Xuất kèm SRT",
-                        value=bool(preferences.get("output_srt", False)),
+                    with gr.Row():
+                        output_srt = gr.Checkbox(
+                            label="Xuất kèm SRT", info=tooltip("output_srt"),
+                            value=bool(preferences.get("output_srt", False)),
+                        )
+                        srt_granularity = gr.Dropdown(
+                            label="Mốc phụ đề", choices=SRT_GRANULARITY_CHOICES,
+                            value=preferences.get("srt_granularity", "segment"),
+                            info=tooltip("srt_granularity"),
+                            interactive=bool(preferences.get("output_srt", False)),
+                        )
+                    output_srt.change(
+                        lambda enabled: gr.update(interactive=bool(enabled)),
+                        inputs=[output_srt], outputs=[srt_granularity],
                     )
                     join_split_output_audio = gr.Checkbox(
                         label="Nối thêm file tổng",
@@ -501,6 +514,7 @@ def build_app() -> gr.Blocks:
                     chapter_kind,chapter_duration,chapter_fade_in,chapter_fade_out,
                     music_preset,music_theme_ids,music_track_ids,music_excluded_ids,
                     *content_inputs,
+                    srt_granularity,
                 ],
                 outputs=[status, audio_preview, audio_file, srt_file, zip_file],
             )

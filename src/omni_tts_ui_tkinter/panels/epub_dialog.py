@@ -13,11 +13,14 @@ from omni_tts_core.text.epub_content import (
     reading_summary,
 )
 from omni_tts_core.text.epub_reader import read_epub
+from omni_tts_core.ui_presenters.settings_state import SRT_GRANULARITY_CHOICES
+from omni_tts_core.ui_presenters.tooltips import tooltip
 from omni_tts_shared.epub import EPUB_PAUSE_FIELDS, EpubOptions
 from omni_tts_shared.errors import ConfigError
 from omni_tts_ui_tkinter.panels.chapter_music import ChapterMusicFrame
 from omni_tts_ui_tkinter.panels.epub_break import EpubBreakFrame
 from omni_tts_ui_tkinter.panels.epub_content import EpubContentFrame
+from omni_tts_ui_tkinter.widgets import attach_tooltip
 
 
 def import_epub(app):
@@ -229,9 +232,22 @@ def import_epub(app):
     volumes.trace_add("write", sync_controls)
     sync_controls()
     srt_var = tk.BooleanVar(value=app.output_srt_var.get())
-    ttk.Checkbutton(
-        panel, text="Xuất kèm phụ đề .srt khớp audio", variable=srt_var
-    ).grid(row=11, column=0, columnspan=2, sticky="w", pady=8)
+    subtitle_row = ttk.Frame(panel)
+    subtitle_row.grid(row=11, column=0, columnspan=2, sticky="ew", pady=8)
+    srt_check = ttk.Checkbutton(subtitle_row, text="Xuất kèm SRT", variable=srt_var)
+    srt_check.pack(side="left")
+    attach_tooltip(srt_check, tooltip("output_srt"))
+    granularity_var = tk.StringVar(value=app.srt_granularity_var.get())
+    granularity_combo = ttk.Combobox(
+        subtitle_row, textvariable=granularity_var,
+        values=[label for label, _value in SRT_GRANULARITY_CHOICES], width=28,
+        state="readonly" if srt_var.get() else "disabled",
+    )
+    granularity_combo.pack(side="left", padx=4)
+    attach_tooltip(granularity_combo, tooltip("srt_granularity"))
+    srt_var.trace_add("write", lambda *_: granularity_combo.configure(
+        state="readonly" if srt_var.get() else "disabled"
+    ))
     ttk.Label(
         panel,
         text="Nghỉ đoạn văn theo cài đặt hiện tại.\nAudio và SRT cùng tính các khoảng lặng.",
@@ -272,6 +288,7 @@ def import_epub(app):
             return
         app._epub_options = selected.model_dump()
         app.output_srt_var.set(srt_var.get())
+        app.srt_granularity_var.set(granularity_var.get())
         app.save_preferences()
         app._start_source_file_import([Path(filename)])
         win.destroy()

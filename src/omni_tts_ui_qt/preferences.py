@@ -10,6 +10,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+from omni_tts_core.epub_preferences import (
+    HAN_DEFAULT_REVISION,
+    HAN_DEFAULT_REVISION_KEY,
+    migrate_epub_han_preferences,
+)
 from omni_tts_core.gpu_safety_preferences import GpuSafetyPreferences
 from omni_tts_core.paths import ensure_dir
 from omni_tts_core.ui_presenters.settings_state import DEFAULT_GENERATION_PREFERENCES
@@ -61,9 +66,10 @@ class QtPreferences:
         merged = dict(DEFAULT_QT_PREFERENCES)
         merged.update(data)
         merged.update(self.gpu_preferences.load(fallback=data))
-        return merged
+        return migrate_epub_han_preferences(merged)
 
     def save(self, data: dict[str, Any]) -> None:
+        data = {**data, HAN_DEFAULT_REVISION_KEY: HAN_DEFAULT_REVISION}
         self.gpu_preferences.save(data)
         try:
             self.path.write_text(

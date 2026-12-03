@@ -15,6 +15,7 @@ _REMOTE_EXECUTION_KEYS = ("remote_execution_kind", "remote_worker_profile_id", "
 
 PORTABLE_TKINTER_KEYS = {
     "epub_options",
+    "epub_han_default_revision",
     "narrative_pacing",
     "language",
     "model_id",
@@ -62,6 +63,7 @@ PORTABLE_TKINTER_KEYS = {
     "output_audio_format",
     "mp3_bitrate_kbps",
     "output_srt",
+    "srt_granularity",
     "join_split_output_audio",
 }
 

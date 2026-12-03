@@ -50,13 +50,18 @@ class FileQueueOutputManifest:
     merged_audio_path: Path | None = None
     srt_paths: tuple[Path, ...] = ()
     job_dir: Path | None = None
+    extra_paths: tuple[Path, ...] = ()
 
     @classmethod
     def from_flat_paths(cls, paths: Iterable[Path]) -> "FileQueueOutputManifest":
+        paths = tuple(Path(path) for path in paths)
         audio_paths = _unique_paths(
             path for path in paths if Path(path).suffix.lower() in {".wav", ".mp3"}
         )
         srt_paths = _unique_paths(path for path in paths if Path(path).suffix.lower() == ".srt")
+        extra_paths = _unique_paths(
+            path for path in paths if path.suffix.lower() not in {".wav", ".mp3", ".srt"}
+        )
         merged_audio_path = _merged_audio_from_flat_paths(audio_paths)
         split_audio_paths = tuple(path for path in audio_paths if path != merged_audio_path)
         split_output_dirs = _unique_paths(path.parent for path in split_audio_paths)
@@ -65,6 +70,7 @@ class FileQueueOutputManifest:
             split_audio_paths=split_audio_paths,
             merged_audio_path=merged_audio_path,
             srt_paths=srt_paths,
+            extra_paths=extra_paths,
         )
 
     @classmethod
@@ -83,6 +89,7 @@ class FileQueueOutputManifest:
             merged_audio_path=_optional_path(data.get("merged_audio_path")),
             srt_paths=_path_tuple(data.get("srt_paths")),
             job_dir=_optional_path(data.get("job_dir")),
+            extra_paths=_path_tuple(data.get("extra_paths")),
         )
 
     def is_empty(self) -> bool:
@@ -92,6 +99,7 @@ class FileQueueOutputManifest:
             or self.merged_audio_path
             or self.srt_paths
             or self.job_dir
+            or self.extra_paths
         )
 
     def preferred_audio_path(self, *, existing_only: bool = False) -> Path | None:
@@ -106,7 +114,8 @@ class FileQueueOutputManifest:
         return None
 
     def preferred_srt_path(self, *, existing_only: bool = False) -> Path | None:
-        for path in self.srt_paths:
+        # Fine cues are supplementary; playback/copy defaults keep the segment SRT.
+        for path in sorted(self.srt_paths, key=lambda item: item.name.lower().endswith(".syllables.srt")):
             if not existing_only or path.is_file():
                 return path
         return None
@@ -118,6 +127,7 @@ class FileQueueOutputManifest:
                     *self.split_output_dirs,
                     self.merged_audio_path,
                     *self.srt_paths,
+                    *self.extra_paths,
                 ]
             )
         if kind == "split_dirs":
@@ -128,6 +138,8 @@ class FileQueueOutputManifest:
             return (self.merged_audio_path,) if self.merged_audio_path else ()
         if kind == "srt":
             return self.srt_paths
+        if kind == "extra":
+            return self.extra_paths
         return ()
 
     def to_json_text(self) -> str:
@@ -138,6 +150,7 @@ class FileQueueOutputManifest:
                 "merged_audio_path": str(self.merged_audio_path) if self.merged_audio_path else "",
                 "srt_paths": [str(path) for path in self.srt_paths],
                 "job_dir": str(self.job_dir) if self.job_dir else "",
+                "extra_paths": [str(path) for path in self.extra_paths],
             },
             ensure_ascii=False,
         )

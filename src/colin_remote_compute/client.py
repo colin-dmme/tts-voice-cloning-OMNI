@@ -24,6 +24,7 @@ CPU_POOL_PROTOCOL = 1
 PIPER_SYNC_PROTOCOL = 1
 HYBRID_CPU_PROTOCOL = 1
 POSTPROCESSING_PROTOCOL = 1
+SUBTITLE_TIMING_PROTOCOL = 2
 
 
 def jsonable(value):
@@ -157,6 +158,7 @@ class ColabClient:
             paths.append(str(selected))
         payload["input_hashes"] = {path: hashlib.sha256(Path(path).read_bytes()).hexdigest() for path in paths}
         self.ensure_daemon()
+        self._require_subtitle_timing_support(payload["settings"])
         if is_pc and target["kind"] == "cpu_pool":
             deadline = time.monotonic() + 4
             while self.store.state("supervisor", {}).get("cpu_pool_protocol") != CPU_POOL_PROTOCOL:
@@ -167,8 +169,24 @@ class ColabClient:
                 raise GenerationError("Bộ điều phối chưa nạp chế độ CPU kết hợp. Cần nạp lại bộ điều phối trước khi gửi job này.")
         return self.store.create(kind, payload, request_key)
 
+    def _require_subtitle_timing_support(self, settings: dict) -> None:
+        if not settings.get("output_srt") or settings.get("srt_granularity") != "syllable":
+            return
+        deadline = time.monotonic() + 2
+        while self.store.state("supervisor", {}).get("subtitle_timing_protocol") != SUBTITLE_TIMING_PROTOCOL:
+            if time.monotonic() >= deadline:
+                raise GenerationError(
+                    "Bộ điều phối nền chưa nạp bản sửa mốc từng tiếng. "
+                    "Khởi động lại bộ điều phối sau khi các lượt đang chạy hoàn tất."
+                )
+            time.sleep(0.05)
+
     def control(self, job_id, action):
         self.ensure_daemon()
+        if action == "resume":
+            record = self.store.get(job_id)
+            if record["status"] not in TERMINAL:
+                self._require_subtitle_timing_support(record["payload"]["settings"])
         return public_job(self.store.control(job_id, action))
 
     def work_dir(self, job_id: str) -> Path:
@@ -186,6 +204,7 @@ class ColabClient:
         if record["status"] == "succeeded":
             return record["result"]
         self.ensure_daemon()
+        self._require_subtitle_timing_support(record["payload"]["settings"])
         if music_options is not None and self.store.state("supervisor", {}).get("postprocessing_protocol") != POSTPROCESSING_PROTOCOL:
             raise GenerationError("Bộ điều phối cần nạp bản mới để tiếp tục với lựa chọn nhạc đã chỉnh.")
         if music_options is not None:
@@ -196,7 +215,7 @@ class ColabClient:
             pacing = pacing.model_copy(update={"music": music})
             validate_narrative_music(pacing, context=record["payload"]["text"][:2000])
             self.store.set_state(job_id + ":postprocessing", {"music": music.model_dump()})
-        self.control(job_id, "resume")
+        self.store.control(job_id, "resume")
         return self.wait(job_id, progress_callback=progress_callback, cancel_event=cancel_event)
 
     def release(self):

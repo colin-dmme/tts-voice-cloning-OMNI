@@ -354,6 +354,7 @@ class GenerateSpeechRequest(BaseModel):
     output_audio_format: OutputAudioFormat = "wav"
     mp3_bitrate_kbps: int = Field(default=192, ge=64, le=320)
     output_srt: bool = False
+    srt_granularity: Literal["segment", "syllable"] = "segment"
     join_split_output_audio: bool = False
     remote_endpoint: RemoteEndpointOptions | None = None
     higgs: HiggsTtsOptions | None = None
@@ -473,12 +474,19 @@ class GenerateSpeechResult(BaseModel):
     job_id: str
     audio_path: Path
     srt_path: Path | None = None
+    syllable_srt_path: Path | None = None
+    timing_json_path: Path | None = None
+    subtitle_alignment_status: Literal['not_requested', 'complete', 'partial'] = 'not_requested'
+    subtitle_unaligned_token_count: int = 0
+    subtitle_alignment_warnings: list[str] = Field(default_factory=list)
     job_dir: Path
     segment_count: int
     duration_seconds: float
     message: str
     item_audio_paths: list[Path] = Field(default_factory=list)
     item_srt_paths: list[Path] = Field(default_factory=list)
+    item_syllable_srt_paths: list[Path] = Field(default_factory=list)
+    item_timing_json_paths: list[Path] = Field(default_factory=list)
     pronunciation_report_path: Path | None = None
     pronunciation_snapshot_hash: str = ""
     pronunciation_preset_ids: list[str] = Field(default_factory=list)

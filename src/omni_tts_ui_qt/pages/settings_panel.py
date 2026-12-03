@@ -52,6 +52,7 @@ from omni_tts_core.ui_presenters.pronunciation import preset_label
 from omni_tts_core.ui_presenters.settings_state import (
     DEFAULT_GENERATION_PREFERENCES,
     GenerationSettings,
+    SRT_GRANULARITY_CHOICES,
 )
 from omni_tts_core.ui_presenters.tooltips import tooltip
 from omni_tts_ui_qt.context import AppContext
@@ -528,6 +529,9 @@ class SettingsPanel(QScrollArea):
         self.split_output = QCheckBox("Tách mỗi đoạn/dòng SRT thành file riêng")
         self.split_output.setChecked(True)
         self.output_srt = QCheckBox("Xuất kèm SRT")
+        self.srt_granularity = make_combo(SRT_GRANULARITY_CHOICES, "segment")
+        self.srt_granularity.setToolTip(tooltip("srt_granularity"))
+        self.srt_granularity.setEnabled(False)
         self.join_split = QCheckBox("Tạo thêm file audio tổng")
         for box, key in (
             (self.overwrite, "output_overwrite"),
@@ -536,10 +540,17 @@ class SettingsPanel(QScrollArea):
             (self.join_split, "output_join"),
         ):
             box.setToolTip(tooltip(key))
-            form.addRow(box)
+            if box is self.output_srt:
+                subtitle_row = QHBoxLayout()
+                subtitle_row.addWidget(box)
+                subtitle_row.addWidget(self.srt_granularity)
+                form.addRow(subtitle_row)
+            else:
+                form.addRow(box)
         self.format_combo.currentIndexChanged.connect(self._on_format_changed)
         self.split_output.toggled.connect(self._on_split_changed)
-        self._connect_all(self.bitrate_combo, self.overwrite, self.output_srt, self.join_split)
+        self.output_srt.toggled.connect(self.srt_granularity.setEnabled)
+        self._connect_all(self.bitrate_combo, self.overwrite, self.output_srt, self.srt_granularity, self.join_split)
 
     def _build_gpu_safety(self) -> None:
         self.gpu_section, form = self._section(
@@ -1537,6 +1548,7 @@ class SettingsPanel(QScrollArea):
             output_audio_format=str(self.format_combo.currentData()),
             mp3_bitrate_kbps=int(self.bitrate_combo.currentData()),
             output_srt=self.output_srt.isChecked(),
+            srt_granularity=str(self.srt_granularity.currentData() or "segment"),
             join_split_output_audio=self.join_split.isChecked(),
             # Preserve the endpoint profile while switching to a local model.
             # TtsService capability-gates it and only passes it to remote engines.
@@ -1645,6 +1657,8 @@ class SettingsPanel(QScrollArea):
             self.overwrite.setChecked(bool(data.get("overwrite", False)))
             self.split_output.setChecked(bool(data.get("split_output", True)))
             self.output_srt.setChecked(bool(data.get("output_srt", False)))
+            self._set_combo(self.srt_granularity, data.get("srt_granularity", "segment"))
+            self.srt_granularity.setEnabled(self.output_srt.isChecked())
             self.join_split.setChecked(bool(data.get("join_split_output_audio", False)))
             self._set_combo(self.profile_combo, data.get("voice_profile_id"))
             self._set_combo(self.design_combo, data.get("designed_voice_id"))

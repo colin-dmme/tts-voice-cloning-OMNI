@@ -8,6 +8,7 @@ Ported from the tkinter controller/app so a GUI never hardcodes these maps.
 from __future__ import annotations
 
 from omni_tts_core.model_registry import ModelSpec
+from omni_tts_core.ui_presenters.results import unique_paths
 from omni_tts_shared.schemas import (
     GenerateSpeechResult,
     ModelStatus,
@@ -234,6 +235,19 @@ def short_text(value: str, limit: int) -> str:
 
 def format_result(result: GenerateSpeechResult) -> str:
     pronunciation_line = _format_pronunciation_result(result)
+    alignment_line = (
+        f"\nCần rà soát {result.subtitle_unaligned_token_count} tiếng/từ chưa có mốc chắc chắn. "
+        "Các tiếng này được giữ trong JSON và bỏ qua trong SRT chi tiết."
+        if result.subtitle_alignment_status == "partial" else ""
+    )
+    fine_lines = ""
+    for label, paths in (
+        ("SRT từng tiếng/từ", [*result.item_syllable_srt_paths, result.syllable_srt_path]),
+        ("Timing JSON", [*result.item_timing_json_paths, result.timing_json_path]),
+    ):
+        kept = unique_paths(paths)
+        if kept:
+            fine_lines += f"\n{label}:\n" + "\n".join(str(path) for path in kept)
     cpu_line = ""
     if result.cpu_contributions:
         cpu_line = "\nChia tải CPU · " + " · ".join(f"{row.name} {row.segments} đoạn" for row in result.cpu_contributions)
@@ -251,12 +265,12 @@ def format_result(result: GenerateSpeechResult) -> str:
         return (
             f"{result.message}\n"
             f"Số đoạn nhỏ: {result.segment_count}, tổng {result.duration_seconds:.1f} giây\n"
-            f"Audio:\n{joined}{merged_line}{srt_line}{pronunciation_line}{cpu_line}"
+            f"Audio:\n{joined}{merged_line}{srt_line}{fine_lines}{pronunciation_line}{cpu_line}"
         )
     srt_line = f"\nSRT: {result.srt_path}" if result.srt_path else ""
     return (
         f"Hoàn tất {result.segment_count} đoạn, {result.duration_seconds:.1f} giây\n"
-        f"Audio: {result.audio_path}{srt_line}{pronunciation_line}{cpu_line}"
+        f"Audio: {result.audio_path}{srt_line}{fine_lines}{alignment_line}{pronunciation_line}{cpu_line}"
     )
 
 

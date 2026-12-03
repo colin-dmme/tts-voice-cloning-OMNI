@@ -7,6 +7,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from colin_studio_tts_mcp import __version__
 from colin_studio_tts_mcp.contracts import (
     FileGenerationInput,
     OutputOptions,
@@ -157,7 +158,7 @@ class McpProtocolTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(
                 result.structured_content["server"], "colin_studio_tts_mcp"
             )
-            self.assertEqual(result.structured_content["version"], "0.6.5")
+            self.assertEqual(result.structured_content["version"], __version__)
             models = await client.call_tool("list_models", {})
             self.assertGreater(models.structured_content["count"], 0)
             model_id = models.structured_content["models"][0]["model_id"]

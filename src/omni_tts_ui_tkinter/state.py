@@ -67,6 +67,7 @@ class UiSettings:
     output_audio_format: str = "wav"
     mp3_bitrate_kbps: int = 192
     output_srt: bool = False
+    srt_granularity: str = "segment"
     join_split_output_audio: bool = False
     provider_options: dict | None = None
 
@@ -132,6 +133,7 @@ class UiSettings:
             output_audio_format=self.output_audio_format,
             mp3_bitrate_kbps=self.mp3_bitrate_kbps,
             output_srt=self.output_srt,
+            srt_granularity=self.srt_granularity,
             join_split_output_audio=self.join_split_output_audio,
             provider_options=dict(self.provider_options or {}),
         )

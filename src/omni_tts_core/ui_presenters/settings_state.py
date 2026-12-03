@@ -104,6 +104,7 @@ DEFAULT_GENERATION_PREFERENCES: dict[str, Any] = {
     "output_audio_format": "wav",
     "mp3_bitrate_kbps": 192,
     "output_srt": False,
+    "srt_granularity": "segment",
     "join_split_output_audio": False,
     "remote_base_url": "",
     "remote_endpoint_id": "higgs-default",
@@ -137,6 +138,11 @@ DEFAULT_GENERATION_PREFERENCES: dict[str, Any] = {
 
 # Keys that carry a filesystem path and round-trip as strings in preferences.
 _PATH_KEYS = {"output_dir"}
+
+SRT_GRANULARITY_CHOICES = [
+    ("Chỉ theo đoạn", "segment"),
+    ("Theo đoạn + từng tiếng/từ", "syllable"),
+]
 
 
 @dataclass
@@ -223,6 +229,7 @@ class GenerationSettings:
     output_audio_format: str = "wav"
     mp3_bitrate_kbps: int = 192
     output_srt: bool = False
+    srt_granularity: str = "segment"
     join_split_output_audio: bool = False
     remote_base_url: str = ""
     remote_endpoint_id: str = "higgs-default"
@@ -352,6 +359,7 @@ class GenerationSettings:
             output_audio_format=self.output_audio_format,
             mp3_bitrate_kbps=self.mp3_bitrate_kbps,
             output_srt=self.output_srt,
+            srt_granularity=self.srt_granularity,
             join_split_output_audio=self.join_split_output_audio,
             remote_endpoint=RemoteEndpointOptions(
                 endpoint_id=self.remote_endpoint_id,

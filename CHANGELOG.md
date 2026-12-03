@@ -3,6 +3,47 @@
 Tất cả thay đổi đáng chú ý của Colin TTS Studio được ghi theo từng phiên bản
 trong file này. Dự án sử dụng phiên bản theo Semantic Versioning.
 
+## [0.6.6] - 2026-12-03
+
+### Added
+
+- Phụ đề từng tiếng tiếng Việt/từng từ tiếng Anh bên cạnh SRT đoạn:
+  `.syllables.srt` và `.timing.json`, căn với audio hoàn tất bằng CTC trên CPU.
+  Hỗ trợ bản ghép, file tách, EPUB, Qt/Tkinter/Web và MCP; cần extra `alignment`.
+- JSON phiên bản 2 giữ các tiếng chưa có mốc chắc chắn với trạng thái
+  `unaligned`, thời gian `null` và cảnh báo; SRT chi tiết chỉ xuất mốc đã căn.
+  Cache từng cửa sổ căn mốc giúp dùng lại kết quả sau khi hủy/lỗi kỹ thuật.
+- Các nhãn chủ đề nhạc hiện đại, văn học Việt, trinh thám, sử Việt, thiếu nhi,
+  cổ phong dài và hiệu ứng âm thanh trong thư viện.
+
+### Changed
+
+- Mặc định EPUB **Bỏ qua chữ Hán còn lại** (`han_mode="skip"`): dùng nghĩa Việt
+  và cách đọc đã có trước, bỏ các ký tự Hán chưa xử lý khỏi audio/SRT. EPUB gốc
+  giữ nguyên; báo cáo ghi phần đã bỏ và số `han_characters_skipped`.
+- Cấu hình Qt/Tkinter/Web đang dùng mặc định cảnh báo cũ được chuyển một lần
+  khi mở lại. Lựa chọn giữ/cảnh báo riêng và lựa chọn thay đổi sau đó vẫn được
+  lưu; trạng thái chuyển mặc định đi cùng thiết lập portable.
+- MCP công bố cùng mặc định/schema, tùy chọn xuất phụ đề và kết quả chi tiết.
+
+### Fixed
+
+- EPUB có chữ Hán trong tên tác giả không làm dừng bước căn mốc từng tiếng
+  khi dùng mặc định mới. Đoạn/tên chương rỗng sau lọc không gửi đến TTS.
+- Giữ đúng timeline nghỉ ngẫu nhiên, crossfade, nhạc và phụ đề chi tiết;
+  xóa mốc cũ khi thay audio, kiểm tra đủ sidecar trước khi dùng lại cache.
+- Hàng đợi, lịch sử, ZIP và tác vụ CPU giữ đủ SRT/JSON chi tiết; SRT đoạn vẫn
+  là lựa chọn mặc định khi mở/copy phụ đề.
+- Kiểm tra phiên bản bộ điều phối trước khi xếp/tiếp tục tác vụ phụ đề từng
+  tiếng; xác minh hash của các sidecar trong kết quả nền.
+- Giảm hết đuôi nhạc chuyển sau fade thay vì để phần còn lại của bản nhạc
+  tiếp tục phát nhỏ dưới lời kể.
+
+### Documentation
+
+- Cập nhật README, hướng dẫn lọc EPUB, phụ đề từng tiếng/từ và hợp đồng MCP.
+- Đồng bộ phiên bản package, MCP server và lockfile thành `0.6.6`.
+
 ## [0.6.5] - 2026-11-04
 
 ### Added

@@ -352,7 +352,22 @@ TOOLTIPS: dict[str, str] = {
         "Mỗi cue SRT / mỗi đoạn văn cách nhau bằng dòng trống thành một file audio riêng."
     ),
     "output_srt": (
-        "Xuất kèm file phụ đề .srt khớp timeline với audio vừa tạo."
+        "Xuất kèm file phụ đề .srt theo đoạn, khớp timeline với audio vừa tạo. "
+        "Chọn Theo đoạn + từng tiếng/từ để xuất cả hai bản SRT và timing JSON."
+    ),
+    "srt_granularity": (
+        "Chỉ theo đoạn: xuất một bản .srt theo đoạn. Theo đoạn + từng tiếng/từ: xuất đồng thời "
+        "cả hai bản, gồm .srt theo đoạn và .syllables.srt từng tiếng/từ, kèm .timing.json "
+        "để ghép cụm/cảnh hoặc diễn hoạt. "
+        "Tiếng Việt căn từng tiếng cách nhau bằng khoảng trắng; tiếng Anh căn từng từ. "
+        "Chỉ hỗ trợ VI/EN. Mốc bám audio đọc liền mạch, giữ khoảng nghỉ và theo quy tắc cách đọc. "
+        "Số tiếng Việt được viết theo lời đọc; tiếng Anh cần tự viết số bằng chữ nếu model thiếu chữ số. "
+        "JSON giữ cả văn bản gốc và lời đọc. "
+        "Căn chỉnh trên CPU, cần gói alignment; lần đầu tải model vào cache cục bộ, "
+        "không upload audio. Mốc là ước lượng căn chỉnh theo độ phân giải model, không cam kết chính xác 1 ms. "
+        "Tiếng chưa đủ tin cậy được giữ trong JSON với trạng thái cần rà soát, không có mốc trong SRT chi tiết; "
+        "các tiếng đã căn được vẫn xuất bình thường. Tiến độ căn từng đoạn được lưu để dùng lại. "
+        "Chỉ chạy khi bật Xuất kèm SRT."
     ),
     "output_join": (
         "Ngoài các file lẻ, nối thêm một file audio tổng theo đúng thứ tự đoạn. "

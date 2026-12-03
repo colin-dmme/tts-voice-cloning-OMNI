@@ -17,6 +17,7 @@ from omni_tts_core.runtime_devices import RUNTIME_TARGET_CHOICES
 from omni_tts_core.service import TtsService
 from omni_tts_core.text.epub_reader import read_epub
 from omni_tts_core.user_state import restore_user_state
+from omni_tts_core.ui_presenters.results import result_output_paths
 from omni_tts_shared.epub import EpubOptions
 from omni_tts_shared.errors import OmniTtsError
 from omni_tts_shared.languages import LANGUAGE_LABELS
@@ -293,14 +294,16 @@ def startup_notice() -> str:
 
 
 def ui_preferences() -> dict[str, Any]:
+    from omni_tts_core.epub_preferences import migrate_epub_han_preferences
+
     path = service.settings.project_root / "config" / "ui_tkinter.json"
     if not path.exists():
-        return {}
+        return migrate_epub_han_preferences({})
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except Exception:
-        return {}
-    return data if isinstance(data, dict) else {}
+        return migrate_epub_han_preferences({})
+    return migrate_epub_han_preferences(data if isinstance(data, dict) else {})
 
 
 def download_selected_model(model_id: str) -> tuple[str, list[list[Any]]]:
@@ -405,8 +408,9 @@ def generate_speech(
     title_break_mode=None, title_duration_mode="fit_pause", title_fade_in=.12, title_fade_out=.35,
     chapter_break_mode=None, chapter_duration_mode="fit_pause", chapter_fade_in=.12, chapter_fade_out=.35,
     music_preset_id=None,music_theme_ids=None,music_track_ids=None,music_excluded_ids=None,
-    content_skip_references=True,content_url_mode="skip",content_read_notes=True,content_han_mode="prefer_vietnamese",
+    content_skip_references=True,content_url_mode="skip",content_read_notes=True,content_han_mode="skip",
     content_frontmatter=True,content_appendices=True,content_technical=False,content_export=True,content_han_readings="",
+    srt_granularity="segment",
 ):
     try:
         sources = _source_paths(source_files)
@@ -460,6 +464,7 @@ def generate_speech(
             output_audio_format=output_audio_format or "wav",
             mp3_bitrate_kbps=int(mp3_bitrate_kbps),
             output_srt=bool(output_srt),
+            srt_granularity=srt_granularity,
             join_split_output_audio=bool(join_split_output_audio),
         )
         request.epub_options.content = epub_content_options(content_skip_references,content_url_mode,content_read_notes,content_han_mode,
@@ -510,6 +515,7 @@ def generate_speech(
                 "output_audio_format": output_audio_format or "wav",
                 "mp3_bitrate_kbps": int(mp3_bitrate_kbps),
                 "output_srt": bool(output_srt),
+                "srt_granularity": srt_granularity,
                 "join_split_output_audio": bool(join_split_output_audio),
             }
         )
@@ -763,7 +769,7 @@ def preview_epub(source_files):
         return f"Không đọc được EPUB: {exc}"
 
 
-def epub_content_options(skip_references=True,url_mode="skip",read_notes=True,han_mode="prefer_vietnamese",
+def epub_content_options(skip_references=True,url_mode="skip",read_notes=True,han_mode="skip",
                          frontmatter=True,appendices=True,technical=False,export=True,readings=""):
     from omni_tts_shared.epub import EpubContentOptions
     from omni_tts_core.text.epub_content import parse_han_readings
@@ -814,16 +820,7 @@ def _optional_path(value: str | None) -> Path | None:
 
 
 def _result_paths(result) -> list[Path]:
-    paths: list[Path] = []
-    paths.extend(path for field in ("reading_text_path", "reading_report_path", "references_path") if (path := getattr(result,field,None)))
-    if result.audio_path:
-        paths.append(result.audio_path)
-    paths.extend(result.item_audio_paths)
-    if result.item_srt_paths:
-        paths.extend(result.item_srt_paths)
-    elif result.srt_path:
-        paths.append(result.srt_path)
-    return [path for path in paths if path and Path(path).exists()]
+    return [path for path in result_output_paths(result) if Path(path).exists()]
 
 
 def _zip_results(results, zip_path: Path) -> Path | None:

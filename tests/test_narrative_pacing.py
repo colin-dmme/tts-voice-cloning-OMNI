@@ -319,3 +319,22 @@ class ServiceIntegrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BridgeEnvelopeEndTests(unittest.TestCase):
+    """A long clip must not keep playing faintly under the narration after the bridge."""
+
+    def test_bridge_music_is_silent_after_its_fade_out(self):
+        from omni_tts_core.narrative_pacing.music_bridge_mixer import (
+            bridge_keys,
+            overlay,
+        )
+
+        rate = 1000
+        target = np.zeros(30 * rate, dtype=np.float32)
+        clip = np.full(20 * rate, 0.5, dtype=np.float32)   # far longer than the bridge window
+        voice_end, voice_in, out_s = 5.0, 8.0, 1.6
+        overlay(target, clip, voice_end - 1.0, rate, bridge_keys(voice_end - 1.0, voice_end, voice_in, out_s))
+        after = target[int((voice_in + out_s + 0.5) * rate):int(24 * rate)]
+        self.assertLess(float(np.max(np.abs(after))), 1e-4)
+        self.assertGreater(float(np.max(np.abs(target[int(6 * rate):int(7 * rate)]))), 0.4)  # solo at full level

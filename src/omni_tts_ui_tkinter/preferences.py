@@ -3,8 +3,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from omni_tts_core.epub_preferences import (
+    HAN_DEFAULT_REVISION,
+    HAN_DEFAULT_REVISION_KEY,
+    migrate_epub_han_preferences,
+)
 from omni_tts_core.paths import ensure_dir
-
 
 DEFAULT_PREFERENCES = {
     "epub_options": {},
@@ -64,6 +68,7 @@ DEFAULT_PREFERENCES = {
     "output_audio_format": "wav",
     "mp3_bitrate_kbps": 192,
     "output_srt": False,
+    "srt_granularity": "segment",
     "join_split_output_audio": False,
     "provider_options": {},
     "window_geometry": "",
@@ -81,11 +86,11 @@ class TkinterPreferences:
 
     def load(self) -> dict:
         if not self.path.exists():
-            return dict(DEFAULT_PREFERENCES)
+            return migrate_epub_han_preferences(DEFAULT_PREFERENCES)
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
-            return dict(DEFAULT_PREFERENCES)
+            return migrate_epub_han_preferences(DEFAULT_PREFERENCES)
         if "voice_source_mode" not in data:
             data["voice_source_mode"] = (
                 "profile" if data.get("voice_profile_id") else "fixed"
@@ -96,7 +101,8 @@ class TkinterPreferences:
             data["chunk_pause_ms"] = data["sentence_pause_ms"]
         merged = dict(DEFAULT_PREFERENCES)
         merged.update(data)
-        return merged
+        return migrate_epub_han_preferences(merged)
 
     def save(self, data: dict) -> None:
+        data = {**data, HAN_DEFAULT_REVISION_KEY: HAN_DEFAULT_REVISION}
         self.path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")

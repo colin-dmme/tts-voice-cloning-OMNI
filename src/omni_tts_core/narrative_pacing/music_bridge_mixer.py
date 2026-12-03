@@ -19,6 +19,7 @@ from omni_tts_shared.narrative_pacing import NarrativeMusicOptions
 
 MUSIC_PEAK = 0.7
 SILENT_DB = -45.0
+END_DB = -90.0
 
 
 def validate_narrative_music(options, *, context: str = "", library=None) -> None:
@@ -126,10 +127,15 @@ def overlay(
 
 
 def bridge_keys(music_start: float, voice_end: float, voice_in: float, out_s: float) -> list[tuple[float, float]]:
-    """Rise under the last words, full solo, sink under the next first words."""
+    """Rise under the last words, full solo, sink under the next first words, then end.
+
+    The last key takes the music to true silence: without it the rest of a long clip kept
+    playing at SILENT_DB under the narration until the clip ran out.
+    """
     return [
         (music_start, -40.0), (voice_end, -15.0), (voice_end + 0.5, 0.0),
         (max(voice_end + 0.5, voice_in - 0.4), 0.0), (voice_in, -14.0), (voice_in + out_s, SILENT_DB),
+        (voice_in + out_s + 0.4, END_DB),
     ]
 
 
@@ -138,7 +144,7 @@ def theme_bed_keys(music_start: float, voice_end: float, voice_in: float) -> lis
     return [
         (music_start, -40.0), (voice_end, -15.0), (voice_end + 0.6, 0.0),
         (max(voice_end + 0.6, voice_in - 0.5), 0.0), (voice_in, -16.0),
-        (voice_in + 6.0, -19.0), (voice_in + 11.0, -60.0),
+        (voice_in + 6.0, -19.0), (voice_in + 11.0, -60.0), (voice_in + 11.5, END_DB),
     ]
 
 

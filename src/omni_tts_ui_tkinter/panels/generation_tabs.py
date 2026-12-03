@@ -12,6 +12,7 @@ from omni_tts_core.ui_presenters.control_policy import (
     TUNING_VIENEU,
 )
 from omni_tts_core.ui_presenters.tooltips import tooltip
+from omni_tts_core.ui_presenters.settings_state import SRT_GRANULARITY_CHOICES
 from omni_tts_shared.languages import language_choices
 from omni_tts_ui_tkinter.dnd import enable_file_drop
 from omni_tts_ui_tkinter.panels.contact_panel import ContactPanel
@@ -949,14 +950,24 @@ class GenerationTabsMixin:
         )
         split_check.pack(side="left", padx=(14, 0))
         attach_tooltip(split_check, tooltip("output_split"))
+        subtitle_row = ttk.Frame(frame)
+        subtitle_row.grid(row=row + 1, column=0, columnspan=2, sticky="ew", pady=(4, 0))
         srt_check = ttk.Checkbutton(
-            checks,
+            subtitle_row,
             text="Xuất kèm SRT",
             variable=self.output_srt_var,
             command=self.save_preferences,
         )
-        srt_check.pack(side="left", padx=(14, 0))
+        srt_check.pack(side="left")
         attach_tooltip(srt_check, tooltip("output_srt"))
+        granularity_combo = ttk.Combobox(
+            subtitle_row, textvariable=self.srt_granularity_var,
+            values=[label for label, _value in SRT_GRANULARITY_CHOICES],
+            state="readonly" if self.output_srt_var.get() else "disabled", width=28,
+        )
+        granularity_combo.pack(side="left", padx=(4, 0))
+        attach_tooltip(granularity_combo, tooltip("srt_granularity"))
+        self.srt_granularity_combos.append(granularity_combo)
         join_check = ttk.Checkbutton(
             checks,
             text="Tạo thêm file audio tổng",

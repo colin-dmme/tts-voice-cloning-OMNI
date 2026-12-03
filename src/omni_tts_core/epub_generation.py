@@ -18,6 +18,9 @@ from filelock import FileLock, Timeout
 
 from omni_tts_core.progress import ProgressEvent, check_cancel, emit_progress
 from omni_tts_core.subtitles.srt_builder import write_srt
+from omni_tts_core.subtitles.syllable_export import (
+    alignment_notice, combine_timing_documents, fine_paths, invalidate_fine_artifacts, timing_result_summary,
+)
 from omni_tts_core.text.epub_reader import read_epub
 from omni_tts_core.text.source_reader import SourceUnit
 from omni_tts_shared.errors import ConfigError
@@ -34,7 +37,7 @@ def chapter_units(
 
     if read_volume and chapter.volume:
         add(chapter.volume, options.volume_pause_ms, "volume")
-    if options.read_titles:
+    if options.read_titles and chapter.title:
         add(chapter.title, options.break_for("title").trigger_ms, "title")
     for block in chapter.blocks:
         if block.role == "scene":
@@ -206,6 +209,7 @@ def _publish(wav: Path, target: Path, bitrate: int, cancel_event=None):
                     )
         check_cancel(cancel_event)
         os.replace(tmp, target)
+        invalidate_fine_artifacts(target)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -239,6 +243,7 @@ def _merge(parts, output_dir, stem, request, progress_callback, cancel_event):
     )
     raw = output_dir / f".merged-{request.model_id}-{os.getpid()}.wav"
     timings, offset, rate = [], 0.0, None
+    fine_documents = []
     try:
         writer = None
         try:
@@ -262,6 +267,8 @@ def _merge(parts, output_dir, stem, request, progress_callback, cancel_event):
                         )
                     if part.srt_path:
                         timings.extend(_read_timings(part.srt_path, offset))
+                    if request.output_srt and request.srt_granularity == "syllable":
+                        fine_documents.append((json.loads(part.timing_json_path.read_text(encoding="utf-8")), offset))
                     for chunk in reader.blocks(blocksize=65536, dtype="float32"):
                         check_cancel(cancel_event)
                         writer.write(chunk)
@@ -281,7 +288,10 @@ def _merge(parts, output_dir, stem, request, progress_callback, cancel_event):
                 subtitle,
                 [s.model_copy(update={"index": i + 1}) for i, s in enumerate(timings)],
             )
-        return target, subtitle
+        fine = detail = None
+        if fine_documents:
+            fine, detail = combine_timing_documents(fine_documents, subtitle, offset)
+        return target, subtitle, fine, detail
     finally:
         raw.unlink(missing_ok=True)
 
@@ -314,6 +324,9 @@ def generate_epub(
     destination.mkdir(parents=True, exist_ok=True)
     job_id, job_dir = service.job_store.create_job_dir()
     payload = request.model_dump(mode="json")
+    if request.srt_granularity == "segment":
+        # Preserve pre-feature chapter cache signatures for the default mode.
+        payload.pop("srt_granularity", None)
     payload["source_hash"] = hashlib.sha256(source.read_bytes()).hexdigest()
     payload["content_filter_version"] = FILTER_VERSION
     payload["reading_sha256"] = reading_plan.fingerprint()
@@ -373,6 +386,9 @@ def generate_epub(
                     not request.output_srt
                     or (part.srt_path and part.srt_path.is_file())
                 )
+                and (not (request.output_srt and request.srt_granularity == "syllable")
+                     or (part.syllable_srt_path and part.syllable_srt_path.is_file()
+                         and part.timing_json_path and part.timing_json_path.is_file()))
             ):
                 part = None
             if part is None:
@@ -433,8 +449,13 @@ def generate_epub(
                 entry = completed[key]
                 audio = Path(entry.get("audio", ""))
                 sub = Path(entry["srt"]) if entry.get("srt") else None
+                fine = Path(entry["syllable_srt"]) if entry.get("syllable_srt") else None
+                detail = Path(entry["timing_json"]) if entry.get("timing_json") else None
                 if not audio.is_file() or (
                     request.output_srt and (sub is None or not sub.is_file())
+                ) or (
+                    request.output_srt and request.srt_granularity == "syllable"
+                    and (fine is None or not fine.is_file() or detail is None or not detail.is_file())
                 ):
                     audio, sub = _available_output_pair(
                         destination,
@@ -448,9 +469,15 @@ def generate_epub(
                     )
                     if sub:
                         shutil.copyfile(part.srt_path, sub)
+                    if request.output_srt and request.srt_granularity == "syllable":
+                        fine, detail = fine_paths(sub)
+                        shutil.copyfile(part.syllable_srt_path, fine)
+                        shutil.copyfile(part.timing_json_path, detail)
                     entry.update(audio=str(audio), srt=str(sub) if sub else None)
+                    entry.update(syllable_srt=str(fine) if fine else None,
+                                 timing_json=str(detail) if detail else None)
                     _atomic_json(checkpoint, completed)
-                published.append((audio, sub))
+                published.append((audio, sub, fine, detail))
         check_cancel(cancel_event)
         if options.output_mode == "merged":
 
@@ -465,18 +492,26 @@ def generate_epub(
             published = [
                 _merge(parts, destination, base, request, merge_progress, cancel_event)
             ]
+        alignment_summary = timing_result_summary([p[3] for p in published if p[3]])
+        notice = alignment_notice(alignment_summary)
         result = GenerateSpeechResult(
+            **alignment_summary,
             music_plan_path=music_plan_path,
             **reading_paths,
             job_id=job_id,
             job_dir=job_dir,
             audio_path=published[0][0],
             srt_path=published[0][1],
+            syllable_srt_path=published[0][2],
+            timing_json_path=published[0][3],
             item_audio_paths=[p[0] for p in published],
             item_srt_paths=[p[1] for p in published if p[1]],
+            item_syllable_srt_paths=[p[2] for p in published if p[2]],
+            item_timing_json_paths=[p[3] for p in published if p[3]],
             segment_count=sum(p.segment_count for p in parts),
             duration_seconds=sum(p.duration_seconds for p in parts),
-            message=f"Đã tạo {len(chapters)} chương EPUB; khoảng nghỉ và SRT dùng cùng timeline.",
+            message=f"Đã tạo {len(chapters)} chương EPUB; khoảng nghỉ và SRT dùng cùng timeline."
+                    + (" " + notice if notice else ""),
             pronunciation_report_path=parts[0].pronunciation_report_path,
             pronunciation_snapshot_hash=parts[0].pronunciation_snapshot_hash,
             pronunciation_preset_ids=parts[0].pronunciation_preset_ids,

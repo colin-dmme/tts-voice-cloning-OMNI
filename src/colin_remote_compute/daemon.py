@@ -17,7 +17,7 @@ from colin_colab_remote.google_mcp import GoogleColabProvider, ProviderError
 from colin_colab_remote.lifecycle import ColabLifecycle
 from colin_colab_remote.settings import SettingsStore, data_root
 
-from .client import CPU_POOL_PROTOCOL, HYBRID_CPU_PROTOCOL, PIPER_SYNC_PROTOCOL, POSTPROCESSING_PROTOCOL, jsonable
+from .client import CPU_POOL_PROTOCOL, HYBRID_CPU_PROTOCOL, PIPER_SYNC_PROTOCOL, POSTPROCESSING_PROTOCOL, SUBTITLE_TIMING_PROTOCOL, jsonable
 from .broker.client import BrokerConnectionError
 from .broker.models import WorkerProfile
 from .context import ManagedExecution
@@ -70,7 +70,8 @@ class ColabSupervisor:
                                                 "cpu_pool_protocol": CPU_POOL_PROTOCOL,
                                                 "piper_sync_protocol": PIPER_SYNC_PROTOCOL,
                                                 "hybrid_cpu_protocol": HYBRID_CPU_PROTOCOL,
-                                                "postprocessing_protocol": POSTPROCESSING_PROTOCOL})
+                                                "postprocessing_protocol": POSTPROCESSING_PROTOCOL,
+                                                "subtitle_timing_protocol": SUBTITLE_TIMING_PROTOCOL})
             if self._active and not self._active.is_alive():
                 self._active = None
             if not self._active:
@@ -236,8 +237,11 @@ class JobCancellation:
 
 def output_proof(outcome):
     result = outcome["result"]
-    candidates = [result.get("audio_path"), result.get("srt_path"), *result.get("item_audio_paths", []), *result.get("item_srt_paths", [])]
-    required = [*result.get("item_audio_paths", []), *result.get("item_srt_paths", [])]
+    sidecars = [result.get("syllable_srt_path"), result.get("timing_json_path"),
+                *result.get("item_syllable_srt_paths", []), *result.get("item_timing_json_paths", [])]
+    sidecars = [p for p in sidecars if p]
+    candidates = [result.get("audio_path"), result.get("srt_path"), *result.get("item_audio_paths", []), *result.get("item_srt_paths", []), *sidecars]
+    required = [*result.get("item_audio_paths", []), *result.get("item_srt_paths", []), *sidecars]
     if result.get("srt_path"):
         required.append(result["srt_path"])
     if any(not Path(path).is_file() for path in required):

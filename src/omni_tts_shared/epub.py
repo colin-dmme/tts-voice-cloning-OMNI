@@ -77,7 +77,10 @@ class EpubContentOptions(BaseModel):
     skip_references: bool = True
     url_mode: Literal["skip", "domain", "read"] = "skip"
     read_notes: bool = True
-    han_mode: Literal["prefer_vietnamese", "warn", "keep"] = "prefer_vietnamese"
+    han_mode: Literal["prefer_vietnamese", "warn", "keep", "skip"] = Field(
+        default="skip",
+        description="skip dùng nghĩa Việt/cách đọc đã có rồi bỏ chữ Hán còn lại khỏi audio và SRT; giữ EPUB gốc.",
+    )
     han_readings: dict[str, str] = Field(default_factory=dict, max_length=1000)
     include_frontmatter: bool = True
     include_appendices: bool = True

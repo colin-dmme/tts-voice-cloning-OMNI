@@ -1,4 +1,4 @@
-# Lọc nội dung EPUB trước khi tạo giọng — 0.6.5
+# Lọc nội dung EPUB trước khi tạo giọng — 0.6.6
 
 Colin giữ nguyên EPUB gốc và chuẩn bị một bản văn dành cho nghe. Bộ lọc chạy
 trước bước chuẩn hóa số/ngày, chia đoạn và mọi provider TTS. Audio và SRT theo
@@ -18,7 +18,7 @@ vị trí phần cần xem và nút so sánh; cảnh báo chỉ vị trí chữ 
 | Bỏ nguồn tham khảo | Bật | Bỏ khối nguồn khỏi lời đọc; lưu riêng |
 | Đường link | Không đọc | Bỏ URL/DOI trần, giữ nhãn link có nghĩa và liên kết nội bộ như “mục 18” |
 | Giữ ghi chú giải thích | Bật | Giữ bối cảnh, điều kiện và giới hạn trong lời đọc |
-| Chữ Hán | Dùng nghĩa Việt sẵn có + cảnh báo | Dùng cặp chữ Hán có nghĩa Việt trong ngoặc; cảnh báo phần còn lại |
+| Chữ Hán | Bỏ qua chữ Hán còn lại | Dùng nghĩa Việt/cách đọc đã có, bỏ chữ Hán chưa xử lý khỏi audio và SRT |
 | Giới thiệu/thuật ngữ | Đọc | Giữ phần đầu có nội dung |
 | Phụ lục nội dung | Đọc | Không bỏ toàn bộ phụ lục chỉ vì cuối phần có tài liệu tham khảo |
 | Ghi chú kỹ thuật | Không đọc | Bỏ phần có tiêu đề/semantic rõ, như “Ghi chú kỹ thuật”/colophon |
@@ -32,9 +32,23 @@ Không mở các link hoặc kiểm chứng nội dung nghiên cứu khi trích 
 ## Cách đọc chữ Hán
 
 Ví dụ `医保 (bảo hiểm y tế)` được đọc gọn “bảo hiểm y tế”. Chỉ dùng giải nghĩa
-Việt đã nằm trong sách, không tự tạo bản dịch. Các trường hợp chưa xử lý vẫn
-giữ trong lời đọc và được cảnh báo để người dùng kiểm tra; cảnh báo không tự
-chặn tác vụ. Có thể chọn giữ nguyên/cảnh báo hoặc giữ nguyên/không cảnh báo.
+Việt đã nằm trong sách, không tự tạo bản dịch. Mặc định từ 0.6.6 là **Bỏ qua
+chữ Hán còn lại**. Nếu muốn giữ nguyên phần chưa xử lý, có thể chọn dùng nghĩa
+Việt sẵn có + cảnh báo, giữ nguyên/cảnh báo hoặc giữ nguyên/không cảnh báo.
+
+Để tự bỏ qua những chữ chưa có cách đọc, chọn **Bỏ qua chữ Hán còn lại**.
+Chế độ này vẫn dùng giải nghĩa Việt trong sách và các cách đọc đã khai báo,
+sau đó bỏ chữ Hán còn lại trước khi tạo giọng và căn mốc SRT từng tiếng.
+Phần tiếng Việt trong cùng đoạn được giữ; đoạn hoặc tên chương chỉ còn ký tự
+phân cách sau khi lọc sẽ không được đọc. Ví dụ `Tác giả: 年轻宦官` chỉ còn
+`Tác giả:` trong bản đọc. EPUB gốc giữ nguyên; báo cáo ghi văn bản trước/sau
+và thống kê `han_characters_skipped`. Thiết lập cũ đang dùng mặc định
+`prefer_vietnamese` được chuyển một lần sang `skip`; những chế độ giữ chữ Hán
+khác và lựa chọn đổi sau đó vẫn được nhớ. Dấu chuyển mặc định được lưu cùng
+thiết lập portable, không thay thế cấu hình trong lịch sử tác vụ.
+Sau khi cập nhật mã, mở lại Studio để thấy lựa chọn mới. Nếu dùng bộ điều phối
+CPU nền, chờ tác vụ hiện tại hoàn tất rồi khởi động lại bộ điều phối để nạp
+cùng phiên bản bộ lọc.
 
 Nút **Cách đọc chữ Hán…** nhận mỗi dòng `chữ gốc = cách đọc`, ví dụ:
 
@@ -95,7 +109,7 @@ Cấu hình ví dụ trong `generation.epub`:
     "skip_references": true,
     "url_mode": "skip",
     "read_notes": true,
-    "han_mode": "prefer_vietnamese",
+    "han_mode": "skip",
     "han_readings": {"万": "vạn"},
     "include_frontmatter": true,
     "include_appendices": true,
@@ -104,6 +118,9 @@ Cấu hình ví dụ trong `generation.epub`:
   }
 }
 ```
+
+Để bỏ chữ Hán chưa xử lý qua MCP, gửi `"content": {"han_mode": "skip"}`
+trong `generation.epub` (hoặc `epub` của công cụ xem trước).
 
 Gọi `preview_epub_reading` với `source_file`, `epub` và `chapter_index` để xem
 so sánh. `max_characters` giới hạn 100–50.000 ký tự cho mỗi bản xem trước,

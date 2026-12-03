@@ -110,7 +110,7 @@ class EpubContentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             book = read_epub(content_epub(Path(temp) / "book.epub", [page]))
             plan = prepare_epub(
-                book, EpubOptions(content={"han_readings": {"万": "vạn"}})
+                book, EpubOptions(content={"han_mode": "prefer_vietnamese", "han_readings": {"万": "vạn"}})
             )
             self.assertIn("bảo hiểm y tế, hộ khẩu", plan.text())
             self.assertIn("北京 (Beijing)", plan.text())

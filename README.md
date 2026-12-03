@@ -1,10 +1,26 @@
-# Colin TTS Local v0.6.5
+# Colin TTS Local v0.6.6
 
 App TTS local ưu tiên tiếng Việt, có lõi tách khỏi giao diện để sau này đổi Gradio sang CustomTkinter, PyQt6 hoặc giao diện khác mà không phải viết lại logic model.
 
-Phiên bản 0.6.5 thêm **lọc nội dung EPUB trước khi tạo giọng**: mặc định bỏ
+Phiên bản **0.6.6** mặc định **Bỏ qua chữ Hán còn lại** khi đọc EPUB: dùng
+nghĩa Việt hoặc cách đọc đã có, rồi bỏ chữ Hán chưa xử lý trước khi tạo audio
+và SRT. Không còn lỗi căn mốc từng tiếng vì tên tác giả như `年轻宦官`.
+EPUB gốc giữ nguyên; báo cáo lưu phần đã bỏ. Qt, Tkinter, Web và MCP dùng
+chung mặc định; thiết lập cảnh báo cũ được chuyển một lần khi mở lại ứng dụng.
+Lựa chọn bạn đổi sau đó vẫn được ghi nhớ. Xem [changelog](CHANGELOG.md).
+
+**Mốc phụ đề từng tiếng/từ để diễn hoạt:** bật **Xuất kèm SRT**, rồi chọn
+**Theo đoạn + từng tiếng/từ** ngay bên cạnh để xuất cả hai bản. App vẫn giữ SRT đoạn, đồng thời thêm
+`.syllables.srt` và `.timing.json` theo audio đã tạo. Tiếng Việt căn từng tiếng,
+tiếng Anh căn từng từ; mốc theo lời thực sự phát ra, số tiếng Việt được viết
+bằng chữ. Với tiếng Anh, tự viết số bằng chữ nếu model không hỗ trợ chữ số. Căn chỉnh chạy
+trên CPU, tải model vào cache cục bộ lần đầu và không upload audio. Cần cài
+extra `alignment`; xem [hướng dẫn phụ đề từng tiếng/từ](docs/syllable-subtitles.md)
+để biết đầu ra, giới hạn và cách gọi MCP.
+
+Phiên bản 0.6.5 thêm **lọc nội dung EPUB trước khi tạo giọng**: bỏ
 nguồn tham khảo và URL/DOI, giữ ghi chú giải thích, dùng nghĩa Việt đã có cạnh
-chữ Hán và cảnh báo chữ Hán còn lại. Có bản gốc/bản đọc/phần đã bỏ để so sánh,
+chữ Hán và cung cấp chế độ cảnh báo. Có bản gốc/bản đọc/phần đã bỏ để so sánh,
 cách đọc chữ Hán riêng, TXT bản đọc, báo cáo JSON và nguồn MD cạnh audio.
 Qt, Tkinter, Web và MCP dùng chung `generation.epub.content`; SRT và cache
 theo đúng bản đọc sau lọc. Xem [lọc nội dung EPUB](docs/epub-content-filter.md).
@@ -84,6 +100,8 @@ và `pace_existing_audio` (áp cho file đã tạo). Xem [nhịp kể chuyện](
    hết sách), chọn giọng/model thường dùng và bật **Xuất kèm SRT** nếu cần phụ đề.
    Trong **Nội dung đưa vào giọng đọc**, kiểm tra nguồn, URL, ghi chú và chữ Hán;
    xem các tab **Văn bản sẽ đọc / Bản gốc / Đã bỏ / đã đổi / Chữ Hán còn lại**.
+   **Chữ Hán** mặc định là **Bỏ qua chữ Hán còn lại**, không cần chọn lại cho
+   mỗi lần chạy. Có thể đổi sang giữ/cảnh báo hoặc khai báo cách đọc riêng.
 3. Chọn **Loại nghỉ** ở từng vị trí sau tên chương/giữa hai chương: không nghỉ,
    khoảng lặng hoặc nhạc. Nhạc có số giây cố định/phát trọn và fade riêng; các
    ô không áp dụng tự khóa. Chuyển cảnh và tên quyển có thiết lập riêng.

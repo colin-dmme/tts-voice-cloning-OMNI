@@ -22,7 +22,12 @@ def add_cpu_summary(result, contributions):
         audio_files = [result]
     outputs = {str(path) for item in audio_files for path in [item["audio_path"], *item.get("item_audio_paths", [])]
                if path}
-    subtitles = {str(path) for item in audio_files for path in [item.get("srt_path"), *item.get("item_srt_paths", [])]
-                 if path}
+    subtitles = {
+        str(path)
+        for item in audio_files
+        for path in (item.get("srt_path"), *item.get("item_srt_paths", []),
+                     item.get("syllable_srt_path"), *item.get("item_syllable_srt_paths", []))
+        if path
+    }
     details = " · ".join(f"{row['name']} {row['segments']} đoạn" for row in contributions)
     return f"Tổng kết CPU · {details} · {len(outputs)} audio, {len(subtitles)} SRT."

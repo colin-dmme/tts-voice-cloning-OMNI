@@ -43,6 +43,15 @@ class OutputOptions(BaseModel):
     audio_format: Literal["wav", "mp3"] = "wav"
     mp3_bitrate_kbps: int = Field(default=192, ge=64, le=320)
     create_srt: bool = False
+    srt_granularity: Literal["segment", "syllable"] = Field(
+        default="segment",
+        description=(
+            "segment giữ SRT đoạn; syllable thêm .syllables.srt và .timing.json khi create_srt=true. "
+            "Tiếng Việt: từng tiếng; tiếng Anh: từng từ, theo lời thực sự đọc. "
+            "Số VI được viết bằng chữ; EN cần tự viết số bằng chữ nếu model không hỗ trợ chữ số. "
+            "Căn chỉnh CPU, tải model vào cache cục bộ lần đầu; không upload audio. Chỉ hỗ trợ vi/en."
+        ),
+    )
     join_split_audio: bool = False
     append_voice_duration_suffix: bool = False
 
@@ -180,7 +189,7 @@ _PROTECTED_SETTINGS = {
     "model_id", "language", "voice_source_mode", "voice_profile_id",
     "reference_audio_path", "reference_text", "speaker_id", "designed_voice_id",
     "output_dir", "output_stem", "append_stem_suffix", "overwrite", "split_output",
-    "output_audio_format", "mp3_bitrate_kbps", "output_srt",
+    "output_audio_format", "mp3_bitrate_kbps", "output_srt", "srt_granularity",
     "join_split_output_audio", "runtime_target", "speed", "pitch_shift", "emotion",
     "remote_execution_kind", "remote_worker_profile_id", "remote_execution_backend", "remote_include_local",
     "max_chunk_chars", "provider_options",
@@ -243,6 +252,7 @@ def _to_settings(
         output_audio_format=output.audio_format,
         mp3_bitrate_kbps=output.mp3_bitrate_kbps,
         output_srt=output.create_srt,
+        srt_granularity=output.srt_granularity,
         join_split_output_audio=output.join_split_audio,
     )
     if voice.mode == "fixed":

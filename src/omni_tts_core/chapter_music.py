@@ -42,6 +42,18 @@ MUSIC_THEME_LABELS = {
     "mo-ket": "Nhạc mở / kết series",
     "binh-sach": "Bình sách / Văn chương (nhạc chuyển ngắn)",
     "chuyen-chuong": "Nhạc chuyển chương (dài)",
+    "hien-dai": "Hiện đại / Triết lý / Đời sống",
+    "hien-dai-dai": "Hiện đại (nhạc chuyển dài)",
+    "van-hoc-viet": "Văn học Việt / Dân gian",
+    "van-hoc-viet-dai": "Văn học Việt (nhạc chuyển dài)",
+    "trinh-tham": "Trinh thám / Hồi hộp",
+    "trinh-tham-dai": "Trinh thám (nhạc chuyển dài)",
+    "su-viet": "Lịch sử Việt",
+    "su-viet-dai": "Lịch sử Việt (nhạc chuyển dài)",
+    "thieu-nhi": "Thiếu nhi / Cổ tích",
+    "thieu-nhi-dai": "Thiếu nhi (nhạc chuyển dài)",
+    "co-phong-dai": "Cổ phong (nhạc chuyển dài)",
+    "sfx": "Hiệu ứng âm thanh",
 }
 
 

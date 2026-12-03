@@ -22,6 +22,8 @@ from omni_tts_core.ui_presenters import model_actions
 from omni_tts_core.ui_presenters.model_actions import build_action_policy
 from omni_tts_core.ui_presenters.model_groups import ALL_PROVIDERS
 from omni_tts_core.ui_presenters.search import matches_search
+from omni_tts_core.ui_presenters.results import result_output_manifest, result_output_paths
+from omni_tts_core.ui_presenters.settings_state import SRT_GRANULARITY_CHOICES
 from omni_tts_core.progress import ProgressCallback, ProgressEvent, check_cancel
 from omni_tts_shared.errors import GenerationCancelled, OmniTtsError
 from omni_tts_shared.languages import LANGUAGE_CODES, LANGUAGE_LABELS, language_choices
@@ -124,6 +126,7 @@ class TkinterApp(GenerationTabsMixin):
         self.codec_combos: list[ttk.Combobox] = []
         self.mp3_bitrate_combos: list[ttk.Combobox] = []
         self.join_split_audio_checks: list[ttk.Checkbutton] = []
+        self.srt_granularity_combos: list[ttk.Combobox] = []
         self.output_audio_format_map = {"WAV": "wav", "MP3": "mp3"}
         self.runtime_target_map = dict(self.controller.runtime_target_choices())
         self.runtime_target_combos: list[ttk.Combobox] = []
@@ -384,6 +387,10 @@ class TkinterApp(GenerationTabsMixin):
         self.output_audio_format_var = tk.StringVar(value="MP3" if output_format == "mp3" else "WAV")
         self.mp3_bitrate_var = tk.IntVar(value=int(self.preference_data.get("mp3_bitrate_kbps") or 192))
         self.output_srt_var = tk.BooleanVar(value=bool(self.preference_data.get("output_srt", False)))
+        subtitle_labels = {value: label for label, value in SRT_GRANULARITY_CHOICES}
+        self.srt_granularity_var = tk.StringVar(value=subtitle_labels.get(
+            self.preference_data.get("srt_granularity", "segment"), subtitle_labels["segment"]
+        ))
         self.join_split_audio_var = tk.BooleanVar(
             value=bool(self.preference_data.get("join_split_output_audio", False))
         )
@@ -1063,6 +1070,7 @@ class TkinterApp(GenerationTabsMixin):
             output_audio_format=self._selected_output_audio_format(),
             mp3_bitrate_kbps=int(self.mp3_bitrate_var.get()),
             output_srt=bool(self.output_srt_var.get()),
+            srt_granularity=dict(SRT_GRANULARITY_CHOICES).get(self.srt_granularity_var.get(), "segment"),
             join_split_output_audio=join_split_output_audio,
             provider_options=self._current_provider_options(),
         )
@@ -1191,6 +1199,7 @@ class TkinterApp(GenerationTabsMixin):
             "output_audio_format": self._selected_output_audio_format(),
             "mp3_bitrate_kbps": int(self.mp3_bitrate_var.get()),
             "output_srt": bool(self.output_srt_var.get()),
+            "srt_granularity": dict(SRT_GRANULARITY_CHOICES).get(self.srt_granularity_var.get(), "segment"),
             "join_split_output_audio": bool(self.split_output_var.get()) and bool(self.join_split_audio_var.get()),
             "provider_options": self._current_provider_options(),
         })
@@ -1252,18 +1261,25 @@ class TkinterApp(GenerationTabsMixin):
             self.output_audio_format_var,
             self.mp3_bitrate_var,
             self.output_srt_var,
+            self.srt_granularity_var,
             self.join_split_audio_var,
         ]
         for variable in variables:
             variable.trace_add("write", lambda *_args: self.save_preferences())
         self.output_audio_format_var.trace_add("write", lambda *_args: self._sync_mp3_bitrate_state())
         self.split_output_var.trace_add("write", lambda *_args: self._sync_join_split_audio_state())
+        self.output_srt_var.trace_add("write", lambda *_args: self._sync_srt_granularity_state())
         self.gpu_safety_enabled_var.trace_add("write", lambda *_args: self._sync_gpu_safety_controls())
         self.punctuation_pause_enabled_var.trace_add(
             "write", lambda *_args: self._sync_punctuation_controls()
         )
         self._preference_trace_ready = True
         self.save_preferences()
+
+    def _sync_srt_granularity_state(self) -> None:
+        state = "readonly" if self.output_srt_var.get() else "disabled"
+        for combo in self.srt_granularity_combos:
+            combo.configure(state=state)
 
     def _sync_mp3_bitrate_state(self) -> None:
         state = "readonly" if self._selected_output_audio_format() == "mp3" else "disabled"
@@ -2376,33 +2392,11 @@ def _result_output_dirs(results) -> list[Path]:
 
 
 def _result_output_paths(result) -> list[Path]:
-    paths: list[Path] = []
-    for path in (
-        list(result.item_audio_paths)
-        + list(result.item_srt_paths)
-        + [result.audio_path, result.srt_path]
-    ):
-        if path is not None and path not in paths:
-            paths.append(path)
-    return paths
+    return result_output_paths(result)
 
 
 def _result_output_manifest(result) -> FileQueueOutputManifest:
-    split_audio_paths = _unique_paths(result.item_audio_paths)
-    audio_path = Path(result.audio_path) if result.audio_path else None
-    merged_audio_path = (
-        audio_path
-        if audio_path is not None and audio_path not in split_audio_paths
-        else None
-    )
-    srt_paths = _unique_paths([*result.item_srt_paths, result.srt_path])
-    return FileQueueOutputManifest(
-        split_output_dirs=_unique_paths(path.parent for path in split_audio_paths),
-        split_audio_paths=split_audio_paths,
-        merged_audio_path=merged_audio_path,
-        srt_paths=srt_paths,
-        job_dir=result.job_dir,
-    )
+    return result_output_manifest(result)
 
 
 def _unique_paths(paths) -> tuple[Path, ...]:

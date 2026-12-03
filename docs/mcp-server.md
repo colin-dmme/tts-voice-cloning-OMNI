@@ -183,7 +183,8 @@ giữ các ID nhạc đã chọn kể cả khi preset được sửa/xóa.
       "stem": "demo-mcp",
       "mode": "merged",
       "audio_format": "wav",
-      "create_srt": true
+      "create_srt": true,
+      "srt_granularity": "segment"
     },
     "generation": {
       "language": "vi",
@@ -203,6 +204,32 @@ Ba kiểu voice:
 - `fixed`: `voice_id` là preset/speaker ID; có thể null nếu model không bắt buộc.
 - `profile`: `voice_id` là profile ID đã lưu; bắt buộc.
 - `design`: `voice_id` là designed voice ID đã lưu; bắt buộc.
+
+Để lấy mốc diễn hoạt, đặt `output.create_srt=true` và
+`output.srt_granularity="syllable"` trong cả `start_text_generation` lẫn
+`start_file_generation`. Mặc định `segment` giữ SRT đoạn; `syllable` xuất thêm
+`.syllables.srt` và `.timing.json`, không thay SRT đoạn. Khi `create_srt=false`,
+lựa chọn chi tiết được giữ nhưng không chạy căn chỉnh. Tiếng Việt theo tiếng,
+tiếng Anh theo từ, bám lời thực sự đọc và audio cuối cùng. Số tiếng Việt được
+chuyển sang chữ; với tiếng Anh cần tự viết số bằng chữ nếu model không hỗ trợ
+chữ số, nếu không core báo lỗi có hướng xử lý.
+
+`get_generation_contract(model_id)` trả `output_options_schema`, `output_defaults`
+và `subtitle_note` để agent khám phá tùy chọn. Gửi `srt_granularity` trong
+`output`, không đưa vào `generation.advanced`. Kết quả job trả
+`syllable_srt_path`, `timing_json_path`, `item_syllable_srt_paths` và
+`item_timing_json_paths`; các trường rỗng khi không có đầu ra tương ứng.
+
+Khi chỉ một số tiếng chưa đủ tin cậy, job vẫn hoàn tất và trả
+`subtitle_alignment_status="partial"`, `subtitle_unaligned_token_count` và
+`subtitle_alignment_warnings`. Timing JSON v2 giữ tiếng chưa căn được với
+`status="unaligned"` và thời gian `null`; SRT chi tiết bỏ qua tiếng đó, còn SRT
+đoạn giữ đủ văn bản. Tiến độ căn từng đoạn được cache để chạy tiếp sau lỗi kỹ
+thuật, không nội suy hoặc nhận dạng lại toàn bộ chỉ vì một tiếng có điểm thấp.
+
+Căn chỉnh chỉ hỗ trợ VI/EN và chạy CPU, cần extra `alignment`. Model được tải
+vào cache cục bộ lần đầu; audio không được upload. Độ phân giải phụ thuộc model,
+không cam kết chính xác 1 ms. Xem [hướng dẫn và ví dụ MCP](syllable-subtitles.md).
 
 MCP không hardcode tham số riêng của provider. Ví dụ với
 `zerotts_202m_gguf_q8_0`, hãy đọc `provider_settings` từ

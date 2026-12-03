@@ -34,6 +34,13 @@ def result_output_paths(result: GenerateSpeechResult) -> list[Path]:
         list(result.item_audio_paths)
         + list(result.item_srt_paths)
         + [result.audio_path, result.srt_path]
+        + list(getattr(result, "item_syllable_srt_paths", []))
+        + [getattr(result, "syllable_srt_path", None)]
+        + list(getattr(result, "item_timing_json_paths", []))
+        + [getattr(result, "timing_json_path", None)]
+        + [getattr(result, name, None) for name in (
+            "reading_text_path", "reading_report_path", "references_path",
+        )]
     ):
         if path is not None and path not in paths:
             paths.append(path)
@@ -48,13 +55,25 @@ def result_output_manifest(result: GenerateSpeechResult) -> FileQueueOutputManif
         if audio_path is not None and audio_path not in split_audio_paths
         else None
     )
-    srt_paths = unique_paths([*result.item_srt_paths, result.srt_path])
+    srt_paths = unique_paths([
+        *result.item_srt_paths, result.srt_path,
+        *getattr(result, "item_syllable_srt_paths", []),
+        getattr(result, "syllable_srt_path", None),
+    ])
+    extra_paths = unique_paths([
+        *getattr(result, "item_timing_json_paths", []),
+        getattr(result, "timing_json_path", None),
+        *[getattr(result, name, None) for name in (
+            "reading_text_path", "reading_report_path", "references_path",
+        )],
+    ])
     return FileQueueOutputManifest(
         split_output_dirs=unique_paths(path.parent for path in split_audio_paths),
         split_audio_paths=split_audio_paths,
         merged_audio_path=merged_audio_path,
         srt_paths=srt_paths,
         job_dir=result.job_dir,
+        extra_paths=extra_paths,
     )
 
 

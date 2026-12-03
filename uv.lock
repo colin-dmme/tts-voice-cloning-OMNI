@@ -1433,7 +1433,7 @@ wheels = [
 
 [[package]]
 name = "omni-tts-local"
-version = "0.6.5"
+version = "0.6.6"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },
@@ -1450,6 +1450,12 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+alignment = [
+    { name = "scipy", version = "1.15.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "torch" },
+    { name = "transformers" },
+]
 mcp = [
     { name = "mcp" },
 ]
@@ -1477,12 +1483,15 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.7.0" },
     { name = "pyside6", marker = "extra == 'qt'", specifier = ">=6.6" },
     { name = "pyyaml", specifier = ">=6.0.1" },
+    { name = "scipy", marker = "extra == 'alignment'", specifier = ">=1.11.0" },
     { name = "soundfile", specifier = ">=0.12.1" },
     { name = "tkinterdnd2", specifier = ">=0.4.2" },
+    { name = "torch", marker = "extra == 'alignment'", specifier = ">=2.6.0" },
     { name = "torch", marker = "extra == 'tts'" },
     { name = "torchaudio", marker = "extra == 'tts'" },
+    { name = "transformers", marker = "extra == 'alignment'", specifier = ">=4.46.0,<6" },
 ]
-provides-extras = ["tts", "qt", "mcp"]
+provides-extras = ["alignment", "tts", "qt", "mcp"]
 
 [[package]]
 name = "omnivoice"

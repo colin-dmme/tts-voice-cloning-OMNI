@@ -111,6 +111,38 @@ def submit_text(queued, settings=None, key=None):
     return queued.client.submit("text", {"text": "Xin chào", "settings": settings or queued.settings}, key)
 
 
+@pytest.mark.parametrize('legacy_protocol', [None, 1])
+def test_fine_subtitle_job_rejects_old_supervisor_before_enqueue(queued, legacy_protocol):
+    queued.settings.output_srt = True
+    queued.settings.srt_granularity = 'syllable'
+    queued.store.set_state('supervisor', {'postprocessing_protocol':1, 'subtitle_timing_protocol':legacy_protocol})
+    with pytest.raises(GenerationError, match='điều phối'):
+        submit_text(queued)
+    assert not queued.store.list()
+
+
+def test_fine_subtitle_request_reaches_updated_supervisor(queued):
+    queued.settings.output_srt = True
+    queued.settings.srt_granularity = 'syllable'
+    queued.store.set_state('supervisor', {'subtitle_timing_protocol':2})
+    submit_text(queued)
+    queued.supervisor.run_job(queued.store.next_job())
+    assert queued.controller.calls[0][1].srt_granularity == 'syllable'
+
+
+def test_resume_fine_subtitle_job_checks_updated_supervisor_too(queued, monkeypatch):
+    queued.settings.output_srt = True
+    queued.settings.srt_granularity = 'syllable'
+    queued.store.set_state('supervisor', {'subtitle_timing_protocol':2})
+    job = submit_text(queued)
+    queued.store.wait_or_retry(job['job_id'], 'low confidence', 'retry_required')
+    queued.store.set_state('supervisor', {'subtitle_timing_protocol':1})
+    monkeypatch.setattr(queued.client,'wait',lambda *args,**kwargs:{})
+    with pytest.raises(GenerationError, match='điều phối'):
+        queued.client.resume_text(job['job_id'])
+    assert queued.store.get(job['job_id'])['status'] == 'waiting'
+
+
 def test_configuration_error_is_preserved_instead_of_hidden_by_generic_error(queued):
     queued.controller.failure = ConfigError("Hãy chọn chủ đề để random nhạc.")
     job = submit_text(queued)

@@ -34,6 +34,7 @@ class EpubContentFrame(ttk.LabelFrame):
         }
         self.han_choices = {
             "Dùng nghĩa Việt sẵn có + cảnh báo": "prefer_vietnamese",
+            "Bỏ qua chữ Hán còn lại": "skip",
             "Giữ chữ Hán + cảnh báo": "warn",
             "Giữ chữ Hán, không cảnh báo": "keep",
         }

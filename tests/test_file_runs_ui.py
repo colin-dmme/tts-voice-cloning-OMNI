@@ -259,6 +259,25 @@ def test_full_page_keeps_text_defaults_and_restores_them_after_queue_preview(
         assert page.tabs.currentIndex() == 0
         assert page.settings_panel.current_settings().speed == 1.0
         page.tabs.setCurrentIndex(1)
+        import time
+
+        deadline = time.monotonic() + 4
+        while page.queue_runs.selected_run is None and time.monotonic() < deadline:
+            app.processEvents()
+            time.sleep(0.01)
+        assert page.queue_runs.selected_run is not None
+        from unittest.mock import patch
+
+        from PySide6.QtTest import QTest
+
+        with patch.object(
+            page.queue_model, "set_items", wraps=page.queue_model.set_items
+        ) as refreshed:
+            for _ in range(500):
+                page.queue.items_changed.emit()
+            assert refreshed.call_count == 0
+            QTest.qWait(140)
+            assert refreshed.call_count == 1
         assert page.settings_panel.current_settings().speed == 1.2
         assert (
             page.settings_panel.current_settings().epub_options["content"]["han_mode"]

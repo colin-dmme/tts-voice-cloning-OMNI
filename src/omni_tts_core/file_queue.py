@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -189,6 +190,14 @@ class FileQueueItem:
 
 def path_key(path: Path) -> str:
     return str(path.expanduser().resolve(strict=False)).casefold()
+
+
+def path_lookup_key(path: Path) -> str:
+    """Compare persisted display paths without contacting cloud/network drives.
+
+    Intake and resume validation still use path_key's canonical identity.
+    """
+    return os.path.normpath(os.path.abspath(os.path.expanduser(str(path)))).casefold()
 
 
 def source_signature(path: Path) -> str:

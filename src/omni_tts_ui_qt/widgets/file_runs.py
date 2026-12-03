@@ -128,6 +128,10 @@ class FileRunsWidget(QWidget):
         self._error = message
         self._render()
 
+    def set_loading(self, source_id):
+        self.set_runs(source_id, [])
+        self.note.setText("Đang tải các lượt đã lưu… Bạn vẫn có thể thao tác trong ứng dụng.")
+
     def _selected(self, *_args):
         run = self.selected_run
         key = (

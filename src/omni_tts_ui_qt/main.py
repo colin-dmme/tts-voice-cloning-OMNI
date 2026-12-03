@@ -77,6 +77,7 @@ def main() -> None:
 
     probe = HardwareProbe()
     service_holder = AppController()
+    app.setApplicationVersion(service_holder.service.settings.app_version)
     safety_gate = SafetyGate(service_holder.service, probe)
     service_holder.safety_gate = safety_gate
 

@@ -3,6 +3,25 @@
 Tất cả thay đổi đáng chú ý của Colin TTS Studio được ghi theo từng phiên bản
 trong file này. Dự án sử dụng phiên bản theo Semantic Versioning.
 
+## [0.6.9] - 2026-12-04
+
+### Fixed
+
+- Qt không còn quét toàn bộ lịch sử hoặc resolve đường dẫn Google Drive/ổ mạng
+  trên luồng giao diện mỗi lần nhận tiến độ file. Tra cứu lượt đã lưu chạy nền,
+  tối đa một lượt đang đọc và một yêu cầu mới nhất được gộp; kết quả/lỗi cũ
+  không được áp vào file vừa chọn khác.
+- Chỉ giải mã lịch sử của file đang chọn; so sánh đường dẫn phục vụ hiển thị
+  không truy cập ổ đĩa. Xác minh nguồn khi thực sự tiếp tục vẫn dùng đường dẫn
+  chuẩn và hash đầu vào.
+- Gộp cập nhật bảng hàng đợi theo nhịp 100 ms, giới hạn tải danh sách lượt cũ
+  mỗi 1,5 giây; không kiểm tra tồn tại audio trên ổ mạng chỉ để bật nút phát.
+- Thêm phiên bản đã nạp vào thanh tiêu đề và nhãn cạnh tên trang Studio.
+
+### Documentation
+
+- Cập nhật README và đồng bộ package, app, MCP, lockfile thành `0.6.9`.
+
 ## [0.6.8] - 2026-12-03
 
 ### Added

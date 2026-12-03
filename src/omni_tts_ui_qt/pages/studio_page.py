@@ -913,7 +913,17 @@ class StudioPage(QWidget):
             music.manage_button.show()
             music.manage_button.clicked.connect(lambda:self.context.show_page('music'))
         self.settings_panel.settings_changed.connect(self._on_settings_changed)
-        self.queue.items_changed.connect(self._refresh_queue)
+        from omni_tts_ui_qt.saved_runs_loader import SavedRunsLoader
+        queue = self.queue
+        self._saved_runs_loader = SavedRunsLoader(lambda key: queue.file_runs.list(Path(key[1])), self)
+        self._saved_runs_loader.loading.connect(self._saved_runs_loading)
+        self._saved_runs_loader.ready.connect(self._saved_runs_ready)
+        self._saved_runs_loader.failed.connect(self._saved_runs_failed)
+        self._queue_refresh_timer = QTimer(self)
+        self._queue_refresh_timer.setSingleShot(True)
+        self._queue_refresh_timer.setInterval(100)
+        self._queue_refresh_timer.timeout.connect(self._refresh_queue)
+        self.queue.items_changed.connect(self._schedule_queue_refresh)
         self.queue.log.connect(self.context.log)
         self.queue.progress_log.connect(self.context.log)
         self.queue.worker_status.connect(self._on_queue_worker_status)
@@ -1184,17 +1194,12 @@ class StudioPage(QWidget):
             if done and item is not None
             else None
         )
-        playable_audio = (
-            item.output_manifest.preferred_audio_path(existing_only=True)
-            if done and item is not None
-            else None
-        )
         srt = (
             item.output_manifest.preferred_srt_path()
             if done and item is not None
             else None
         )
-        self.queue_preview_button.setEnabled(playable_audio is not None)
+        self.queue_preview_button.setEnabled(audio_path is not None)
         self.queue_copy_audio_button.setEnabled(audio_path is not None)
         self.queue_copy_srt_button.setEnabled(srt is not None)
 
@@ -1284,6 +1289,10 @@ class StudioPage(QWidget):
         finally:
             QApplication.restoreOverrideCursor()
 
+    def _schedule_queue_refresh(self):
+        if not self._queue_refresh_timer.isActive():
+            self._queue_refresh_timer.start()
+
     def _refresh_queue(self) -> None:
         from PySide6.QtCore import QItemSelectionModel
         selected = set(self._selected_item_ids())
@@ -1320,12 +1329,27 @@ class StudioPage(QWidget):
     def _queue_selection_changed(self, *_args):
         if self._queue_refreshing:
             return
-        ids = self._selected_item_ids()
-        try:
-            runs = self.queue.saved_runs(ids[0]) if len(ids) == 1 else []
-            self.queue_runs.set_runs(ids[0] if len(ids) == 1 else "", runs)
-            self.queue_runs.set_busy(self._queue_active, self.queue.active_managed_job_id)
-        except Exception as error:
+        item = self._selected_queue_item()
+        key = (item.item_id, str(item.source_path)) if item is not None else None
+        self._saved_runs_loader.request(key)
+        self.queue_runs.set_busy(self._queue_active, self.queue.active_managed_job_id)
+
+    def _saved_runs_loading(self, key):
+        if key is None:
+            self.queue_runs.set_runs("", [])
+        else:
+            self.queue_runs.set_loading(key[0])
+
+    def _saved_runs_ready(self, key, runs):
+        item = self._selected_queue_item()
+        if item is None or key != (item.item_id, str(item.source_path)):
+            return
+        self.queue_runs.set_runs(item.item_id, runs)
+        self.queue_runs.set_busy(self._queue_active, self.queue.active_managed_job_id)
+
+    def _saved_runs_failed(self, key, error):
+        item = self._selected_queue_item()
+        if item is not None and key == (item.item_id, str(item.source_path)):
             self.queue_runs.settings_error(f"Không đọc được lượt đã lưu: {error}")
 
     def _queue_tab_changed(self, index):

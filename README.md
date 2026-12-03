@@ -1,6 +1,11 @@
-# Colin TTS Local v0.6.8
+# Colin TTS Local v0.6.9
 
 App TTS local ưu tiên tiếng Việt, có lõi tách khỏi giao diện để sau này đổi Gradio sang CustomTkinter, PyQt6 hoặc giao diện khác mà không phải viết lại logic model.
+
+Phiên bản **0.6.9** sửa giao diện Qt bị **Not Responding** khi đọc sách có lịch sử
+trên Google Drive/ổ mạng: tra cứu lượt cũ chạy nền, chỉ lọc lịch sử đúng file và
+gộp các lần cập nhật tiến độ. Thanh tiêu đề và góc trên luôn hiện **v0.6.9**
+để nhận biết phiên bản cửa sổ đã nạp. Mở lại ứng dụng sau khi cập nhật.
 
 Phiên bản **0.6.8** thêm **Đổi máy CPU…** ngay cạnh Tiếp tục trong Hàng đợi file.
 Cho phép thêm/bớt máy, chỉnh số máy đồng thời hoặc chọn **Chỉ CPU máy này** cho

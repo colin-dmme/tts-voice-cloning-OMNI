@@ -329,7 +329,7 @@ class QueueController(QObject):
         self.items_changed.emit()
 
     def resume(self, item_id, run_id):
-        from omni_tts_core.file_queue import path_key
+        from omni_tts_core.file_queue import path_lookup_key
         from colin_remote_compute.daemon import restore_settings
         run = self.file_runs.validate_resume(run_id, self.store.get(item_id).source_path)
         if self.is_running():
@@ -349,15 +349,15 @@ class QueueController(QObject):
             return
         job = self.file_runs.client.store.get(run.managed_job_id)
         settings = restore_settings(job["payload"]["settings"])
-        existing = {path_key(item.source_path): item for item in self.store.list_items()}
+        existing = {path_lookup_key(item.source_path): item for item in self.store.list_items()}
         self._active_run_ids, self._resume_event_paths = {}, {}
         self._completed_item_ids = set()
         for task in job["payload"]["tasks"]:
             source = Path(task["source_path"])
-            current = existing.get(path_key(source))
+            current = existing.get(path_lookup_key(source))
             if current is None:
                 continue
-            self._resume_event_paths[path_key(source)] = current.item_id
+            self._resume_event_paths[path_lookup_key(source)] = current.item_id
             captured = next((r for r in self.file_runs.saved_runs_for_job(source, run.managed_job_id)), None)
             if captured is None:
                 saved = self.file_runs.get(run.managed_job_id, source)
@@ -448,8 +448,8 @@ class QueueController(QObject):
 
     def _on_file_event(self, event: FileGenerationEvent) -> None:
         if self._resume_event_paths is not None:
-            from omni_tts_core.file_queue import path_key
-            mapped = self._resume_event_paths.get(path_key(event.source_path))
+            from omni_tts_core.file_queue import path_lookup_key
+            mapped = self._resume_event_paths.get(path_lookup_key(event.source_path))
             if mapped is None:
                 return
             event = replace(event, item_id=mapped)

@@ -52,7 +52,9 @@ class MainWindow(QMainWindow):
         page_factories: list[tuple[str, str, str, PageFactory]],
     ) -> None:
         super().__init__()
-        self.setWindowTitle("Colin TTS Studio")
+        settings = controller.service.settings
+        self._release_version = settings.app_version
+        self.setWindowTitle(f"Colin TTS Studio v{self._release_version}")
         self.setMinimumSize(1180, 760)
         self._prefs = preferences
         self._prefs_data = preferences.load()
@@ -105,6 +107,9 @@ class MainWindow(QMainWindow):
         header = QHBoxLayout()
         self.page_title = QLabel("")
         self.page_title.setObjectName("pageTitle")
+        self.version_label = QLabel(f"v{self._release_version}")
+        self.version_label.setObjectName("hint")
+        self.version_label.setToolTip("Phiên bản đã nạp khi mở cửa sổ này.")
         self.safety_chip = SafetyChip()
         self.hardware_bar = HardwareBar()
         self.release_vram_button = QPushButton("Giải phóng VRAM")
@@ -121,6 +126,7 @@ class MainWindow(QMainWindow):
         log_button.setToolTip("Mở hoặc thu gọn nhật ký hệ thống")
         log_button.clicked.connect(lambda: self._log_dock.setVisible(self._log_dock.isHidden()))
         header.addWidget(self.page_title)
+        header.addWidget(self.version_label)
         header.addStretch()
         header.addWidget(self.safety_chip)
         header.addWidget(self.hardware_bar, 1)

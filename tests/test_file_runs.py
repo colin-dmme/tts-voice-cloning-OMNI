@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -263,3 +264,68 @@ def test_raw_managed_id_validates_captured_preset_identity(runs, monkeypatch):
     )
     with pytest.raises(OmniTtsError, match="preset"):
         service.validate_resume(job["job_id"])
+
+
+def test_browse_only_decodes_history_for_selected_source(runs, monkeypatch):
+    from omni_tts_core.generation_history import HistoryStatus
+
+    service, item = runs
+    settings = GenerationSettings().to_snapshot()
+    for index in range(40):
+        service.history.record(
+            mode="file",
+            source_label="Unrelated cloud book",
+            source_path=Path(f"H:/other-{index}.epub"),
+            char_count=10,
+            model_id="piper",
+            provider_id="piper",
+            status=HistoryStatus.FAILED,
+            settings_snapshot=settings,
+        )
+    entry = service.history.record(
+        mode="file",
+        source_label="Selected",
+        source_path=item.source_path,
+        char_count=10,
+        model_id="piper",
+        provider_id="piper",
+        status=HistoryStatus.FAILED,
+        settings_snapshot=settings,
+    )
+    original = service.history._row_to_entry
+    decoded = []
+
+    def decode(row):
+        decoded.append(row["history_id"])
+        return original(row)
+
+    monkeypatch.setattr(service.history, "_row_to_entry", decode)
+    found = service.list(item.source_path)
+    assert [run.run_id for run in found] == ["history-" + entry.history_id]
+    assert decoded == [entry.history_id]
+
+
+def test_history_lookup_preserves_unicode_case_and_dot_segment_aliases(runs, tmp_path):
+    from omni_tts_core.generation_history import HistoryStatus
+
+    service, _ = runs
+    source = tmp_path / "ĐẶC.txt"
+    source.write_text("Nội dung", encoding="utf-8")
+    entry = service.history.record(
+        mode="file",
+        source_label="Book",
+        source_path=source,
+        char_count=10,
+        model_id="piper",
+        provider_id="piper",
+        status=HistoryStatus.FAILED,
+        settings_snapshot=GenerationSettings().to_snapshot(),
+    )
+    (tmp_path / "sub").mkdir()
+    aliases = [source, tmp_path / "sub" / ".." / source.name]
+    if __import__("os").name == "nt":
+        aliases.append(source.with_name(source.name.lower()))
+    for alias in aliases:
+        assert [run.run_id for run in service.list(alias)] == [
+            "history-" + entry.history_id
+        ]

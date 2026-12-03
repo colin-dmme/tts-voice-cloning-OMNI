@@ -13,7 +13,12 @@ from uuid import uuid4
 
 import psutil
 
-from omni_tts_core.file_queue import FileQueueStore, path_key, source_signature
+from omni_tts_core.file_queue import (
+    FileQueueStore,
+    path_key,
+    path_lookup_key,
+    source_signature,
+)
 from omni_tts_core.generation_history import GenerationHistoryStore
 from omni_tts_core.ui_presenters.settings_state import GenerationSettings
 from omni_tts_shared.errors import OmniTtsError
@@ -289,7 +294,19 @@ class FileRunService:
         self.client = client or ColabClient()
 
     def list(self, source_path):
-        source = Path(source_path)
+        source = Path(source_path).expanduser().resolve(strict=False)
+        source_lookup = path_lookup_key(source)
+        canonical = {source_lookup: path_key(source)}
+
+        def same_source(value):
+            candidate = Path(value)
+            lookup = path_lookup_key(candidate)
+            if lookup == source_lookup:
+                return True
+            if lookup not in canonical:
+                canonical[lookup] = path_key(candidate)
+            return canonical[lookup] == canonical[source_lookup]
+
         result, linked = [], set()
         for record in self.snapshots.list(source):
             captured = self._captured(record)
@@ -308,7 +325,7 @@ class FileRunService:
                 if job["job_id"] in linked:
                     continue
                 if any(
-                    path_key(Path(task["source_path"])) == path_key(source)
+                    same_source(task["source_path"])
                     for task in job["payload"].get("tasks", [])
                 ):
                     result.append(self._managed(job, source))
@@ -317,14 +334,14 @@ class FileRunService:
         known_settings = {
             json.dumps(run.settings.to_snapshot(), sort_keys=True) for run in result
         }
-        for entry in self.history.list_entries():
+        for entry in self.history.list_entries(source_path=source, limit=100):
             if (
                 entry.mode != "file"
                 or not entry.source_path
                 or not entry.settings_snapshot
             ):
                 continue
-            if path_key(entry.source_path) != path_key(source):
+            if path_lookup_key(entry.source_path) != source_lookup:
                 continue
             if (
                 json.dumps(

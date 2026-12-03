@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Iterator
 from uuid import uuid4
 
-from omni_tts_core.file_queue import FileQueueOutputManifest
+from omni_tts_core.file_queue import FileQueueOutputManifest, path_lookup_key
 from omni_tts_core.paths import ensure_dir
 from omni_tts_core.ui_presenters.results import result_output_manifest
 from omni_tts_shared.schemas import GenerateSpeechResult
@@ -118,16 +118,23 @@ class GenerationHistoryStore:
             )
         return entry
 
-    def list_entries(self, *, limit: int = 2000) -> list[GenerationHistoryEntry]:
+    def list_entries(self, *, limit: int = 2000, source_path: Path | None = None) -> list[GenerationHistoryEntry]:
         safe_limit = max(1, min(10000, int(limit)))
+        where, parameters = "", []
+        if source_path is not None:
+            where = "WHERE mode='file' AND history_path_key(source_path)=?"
+            parameters.append(path_lookup_key(source_path))
         with self._connect() as connection:
+            if source_path is not None:
+                connection.create_function("history_path_key", 1, lambda value: path_lookup_key(Path(value or "")), deterministic=True)
             rows = connection.execute(
-                """
+                f"""
                 SELECT * FROM generation_history
+                {where}
                 ORDER BY created_at DESC, history_id DESC
                 LIMIT ?
                 """,
-                (safe_limit,),
+                (*parameters, safe_limit),
             ).fetchall()
         return [self._row_to_entry(row) for row in rows]
 

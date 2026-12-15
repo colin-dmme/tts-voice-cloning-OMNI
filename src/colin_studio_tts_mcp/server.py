@@ -38,7 +38,14 @@ mcp = MCPServer(
     instructions=(
         "Điều khiển Colin TTS Studio cục bộ. Hãy gọi list_models và "
         "get_generation_contract trước khi tạo giọng. Các lệnh tạo giọng chạy "
-        "nền; dùng get_job để theo dõi."
+        "nền; dùng get_job để theo dõi. "
+        "Audio tiếng Việt/tiếng Anh dùng cho video, phụ đề hay dựng: mặc định đặt "
+        "output.create_srt=true và output.srt_granularity='syllable' (thêm .syllables.srt "
+        "và .timing.json, mốc từng tiếng/từ, mỗi file một bộ ở mode split), không cần hỏi "
+        "người dùng; lấy mốc phụ đề từ đó thay vì chạy Whisper. Chỉ hỏi trước khi bật cho "
+        "audio rất dài (trên khoảng một giờ, EPUB) vì căn mốc chạy CPU. Mốc này căn theo "
+        "chữ kịch bản nên KHÔNG kiểm được TTS đọc đúng hay sai (sai dấu vẫn căn khớp); "
+        "muốn kiểm lỗi đọc thì vẫn phải nghe lại (Whisper hoặc tai)."
     ),
 )
 runtime = McpRuntime()
@@ -343,7 +350,10 @@ def pace_existing_audio(audio_file: str, srt_file: str, pacing: NarrativePacingO
 
 @mcp.tool()
 def start_text_generation(request: TextGenerationInput) -> dict[str, Any]:
-    """Xếp tác vụ tạo giọng từ văn bản và trả job_id ngay."""
+    """Xếp tác vụ tạo giọng từ văn bản và trả job_id ngay.
+
+    Audio VI/EN cho video/phụ đề: đặt output.create_srt=true, output.srt_granularity='syllable'
+    để có .syllables.srt + .timing.json (mốc từng tiếng/từ); không cần hỏi người dùng."""
     runtime.controller.service.registry.get(request.model_id)
     return runtime.jobs.start_text(request)
 
@@ -403,7 +413,11 @@ def export_epub_reading(source_file: str, output_directory: str, epub: EpubOptio
 
 @mcp.tool()
 def start_file_generation(request: FileGenerationInput) -> dict[str, Any]:
-    """Xếp tác vụ từ tối đa 100 file TXT/MD/SRT/EPUB. EPUB dùng generation.epub, có audio và SRT theo chương hoặc bản ghép."""
+    """Xếp tác vụ từ tối đa 100 file TXT/MD/SRT/EPUB. EPUB dùng generation.epub, có audio và SRT theo chương hoặc bản ghép.
+
+    Audio VI/EN cho video/phụ đề: đặt output.create_srt=true, output.srt_granularity='syllable'
+    để có .syllables.srt + .timing.json từng file (mode split cũng có); không cần hỏi người dùng.
+    Chỉ hỏi trước khi bật cho audio rất dài (trên khoảng một giờ, EPUB) vì căn mốc chạy CPU."""
     runtime.controller.service.registry.get(request.model_id)
     return runtime.jobs.start_files(request)
 

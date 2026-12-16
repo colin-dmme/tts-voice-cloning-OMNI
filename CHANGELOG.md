@@ -3,6 +3,34 @@
 Tất cả thay đổi đáng chú ý của Colin TTS Studio được ghi theo từng phiên bản
 trong file này. Dự án sử dụng phiên bản theo Semantic Versioning.
 
+## [0.7.0] - 2026-12-16
+
+### MCP
+
+- `list_models` nhận thêm `zerotts_202m_onnx_int8` và `vieneu_v3_turbo_387`
+  cho tác vụ cục bộ. Giữ mã `vieneu_v3_turbo` cho bộ 23 giọng 3.6.4.
+- `list_voices` tìm được giọng ZeroTTS theo tên, giới tính và thể loại,
+  kể cả khi bỏ dấu. `list_voices` và `get_generation_contract` trả thêm
+  `preview_available`, `preview_path`, `gender` và `tags` với giọng có tên.
+- Thêm [ví dụ đọc qua MCP và xuất phụ đề từng tiếng](docs/mcp-server.md#chon-giong-070).
+
+### Added
+
+- Nghe mẫu ZeroTTS tại máy, lọc theo giới tính và thể loại đọc. Qt và Tkinter
+  tách thao tác nghe thử khỏi thao tác đổi giọng.
+- Thêm ZeroTTS ONNX INT8 thử nghiệm, gồm tám giọng gốc và Mai Chi (09/2026).
+  Kiểm tra SHA-256 và tạo WAV thử trước khi đưa gói mới vào sử dụng.
+- Cài riêng VieNeu v3 Turbo 3.8.7 với 25 giọng. Giữ nguyên mã và bộ giọng 3.6.4.
+
+### Fixed
+
+- Giữ bản sao thiết lập khi bắt đầu hàng đợi. Với lượt cục bộ mới dùng giọng
+  cố định ZeroTTS hoặc VieNeu v3, kiểm tra dữ liệu giọng khi tiếp tục.
+- Kiểm tra dung lượng trước khi đọc. Hai worker ZeroTTS ghi từng đoạn và chỉ
+  công bố WAV đã đóng. Khi hủy, chờ các tiến trình con nhả tệp tạm trên Windows.
+- Tách từng câu khi tổng hợp bằng ZeroTTS ONNX INT8 để tránh dừng sớm
+  giữa đoạn nhiều câu. Giữ cách chia đoạn hiện có của FP32 và GGUF.
+
 ## [0.6.9] - 2026-12-04
 
 ### Fixed

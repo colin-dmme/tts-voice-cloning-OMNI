@@ -81,7 +81,7 @@ Desktop Coworker sẽ công bố tool dưới dạng `tts__health`,
 | `health` | Kiểm tra server, version, DB job và model đang resident |
 | `list_models` | Tìm model, lọc provider hoặc chỉ model đã cài |
 | `get_generation_contract` | Đọc capability, form động, giọng cố định, provider settings và advanced fields |
-| `list_voices` | Liệt kê preset cố định, profile clone và voice design |
+| `list_voices` | Liệt kê giọng cố định, Profile và voice design. Tìm mẫu ZeroTTS theo tên, giới tính và thể loại |
 | `start_text_generation` | Tạo job nền từ văn bản |
 | `start_file_generation` | Tạo job nền từ 1–100 file TXT/MD/SRT/EPUB; cấu hình sách qua `generation.epub` |
 | `list_file_runs` | Các lượt đã lưu của một file, thiết lập và lý do có/không thể tiếp tục |
@@ -286,9 +286,79 @@ MCP không hardcode tham số riêng của provider. Ví dụ với
 }
 ```
 
-Provider ZeroTTS hiện trả bốn model: ONNX, GGUF F32, GGUF Q8_0 và GGUF Q4_0.
-Contract ONNX có 22 setting. Mỗi contract GGUF có 20 setting và không nhận
-`cfg_scale` hoặc `warmup`, đúng giới hạn runtime C++ upstream.
+<a id="chon-giong-070"></a>
+
+## Chọn phiên bản giọng qua MCP 0.7.0
+
+Gọi `health()` trên kết nối đang dùng. Với bản 0.7.0, cả `version` của
+tiến trình và `installed_distribution_version` của gói đã cài đều là
+`0.7.0`. Nếu phiên bản khác nhau, chờ tác vụ kết thúc rồi kết nối lại MCP.
+
+| Mô hình | `model_id` | Cách chọn giọng cố định |
+|---|---|---|
+| ZeroTTS ONNX FP32 | `zerotts_202m_official` | Tám giọng gốc, mặc định `maichi` |
+| ZeroTTS GGUF | `zerotts_202m_gguf_f32`, `zerotts_202m_gguf_q8_0`, `zerotts_202m_gguf_q4_0` | Tám giọng gốc, mặc định `maichi` |
+| ZeroTTS ONNX INT8 thử nghiệm | `zerotts_202m_onnx_int8` | Giữ `maichi` cho bản gốc. Chọn `maichi_20260915` cho bản mới |
+| VieNeu v3 Turbo 3.6.4 | `vieneu_v3_turbo` | 23 giọng, mặc định `Minh Quân` |
+| VieNeu v3 Turbo 3.8.7 | `vieneu_v3_turbo_387` | 25 giọng, mặc định `Hải Đăng`. Có thêm `Thiền Tâm Đức` và `Adam bựa` |
+
+**Với truyện đang làm**, giữ đúng cặp `model_id` và `voice.voice_id` cùng
+thiết lập của lượt trước. Cùng tên giọng ở hai phiên bản VieNeu có thể cho
+chất giọng khác nhau. Chỉ bản 3.8.7 nhận các tên cũ Minh Quân, Mạnh Dũng và
+Anh Khôi làm bí danh cho Hải Đăng, Quốc Tuấn và Thiện Minh. Hai mô hình mới
+chạy cục bộ. Các mã mô hình cho Colab và nhóm CPU giữ nguyên.
+
+### Tra mẫu trước khi tạo giọng
+
+Gọi `list_models(provider_id="zerotts", installed_only=true)`, sau đó
+`get_generation_contract` với `model_id` đã chọn. ZeroTTS có năm mô hình.
+Mỗi bản ONNX có 22 tham số. Mỗi bản GGUF có 20 tham số và không nhận
+`cfg_scale` hoặc `warmup`.
+
+Gửi các đối số sau cho `list_voices` để tìm giọng nữ kể chuyện.
+
+```json
+{
+  "model_id": "zerotts_202m_onnx_int8",
+  "query": "nu ke chuyen"
+}
+```
+
+Với gói đầy đủ, kết quả gồm `maichi`, `kimoanh` và `maichi_20260915`.
+Các trường `gender`, `tags`, `preview_available` và `preview_path` là tùy chọn
+trong `list_voices.voices` và `get_generation_contract.fixed_voices`.
+`preview_path` trỏ tới WAV có sẵn trên máy chạy MCP. Chỉ mở khi
+`preview_available` là `true`. Mục `__unconditioned__` có thể đổi giọng giữa
+các lượt và không có mẫu cố định.
+
+### Đọc thử bằng hai mô hình mới
+
+Gửi yêu cầu sau cho `start_text_generation`. Có thể bỏ `output.directory`
+để dùng thư mục đầu ra mặc định của ứng dụng.
+
+```json
+{
+  "request": {
+    "text": "Sáng nay trời đã tạnh mưa. Hai anh em cùng đi qua cầu.",
+    "model_id": "zerotts_202m_onnx_int8",
+    "voice": {"mode": "fixed", "voice_id": "maichi_20260915"},
+    "generation": {"language": "vi", "runtime_target": "cpu"},
+    "output": {
+      "mode": "merged",
+      "audio_format": "wav",
+      "create_srt": true,
+      "srt_granularity": "syllable"
+    }
+  }
+}
+```
+
+Để thử VieNeu 3.8.7, đổi `model_id` thành `vieneu_v3_turbo_387` và
+`voice.voice_id` thành `Thiền Tâm Đức`. Lưu `job_id` và gọi `get_job` đến
+khi kết thúc. Khi `status` là `succeeded`, đọc `result.audio_path`,
+`result.srt_path`, `result.syllable_srt_path` và `result.timing_json_path`.
+Kiểm tra `result.subtitle_alignment_status` và nghe lại câu thử trước khi
+dùng cho cả bộ truyện.
 
 ## Chính sách an toàn và dữ liệu
 

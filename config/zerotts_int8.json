@@ -1,0 +1,53 @@
+{
+  "base": {
+    "config.json": "3676da6a9f4dba7a8f2d106d5c1fb02c491391dc19c91dae893133a7e219d666",
+    "null_voice_emb.npy": "ec014c14f79e8fc16f4ca6ea557f33fa2cbd7d448b5de5f467aace9ca0321e9f",
+    "onnx/codec/codec_browser_onnx_meta.json": "32009d6ac1cd2663bbbf5c06d6835b3a862c02f7de121663071938f2edac8e92",
+    "onnx/codec/LICENSE-Apache-2.0.txt": "38ab08051cc3a06dd39507b77d7e8b928b563c49288eb7263339712652d41c6d",
+    "onnx/codec/moss_audio_tokenizer_decode_full.onnx": "0fbbafe3fd4afa2a019af5c5ced204af6e2d1db044fa40f021525d2aee95b4ac",
+    "onnx/codec/moss_audio_tokenizer_decode_shared.data": "e69d52e0f4e84ca27850557ee54face46632d3a5a16c89bd246c7c408466dcad",
+    "onnx/codec/moss_audio_tokenizer_decode_step.onnx": "9527c86a29e1837edec1f74db57d5eeaadb3a715af3382703566460afed25855",
+    "onnx/local_frame_decode.onnx": "3c4540ef4e69dcf604dc6f60f6f99f119189694ff5f31113def20406e274f025",
+    "onnx/prefix_step.onnx": "b7544c9fdd3535b21fe8dea855407180ad2084f9da298f8a153893522496565b",
+    "onnx/text_encoder.onnx": "d37557a4abe07953a02686a176664486e73838389a14ff4a3f36b47ac2bccd52",
+    "silence_frame.npy": "bb2628efa99ae02819b04ff7509ef43ddb3213a9fb0916e4e88b8d1a7c3a1810",
+    "tokenizer.json": "4fd646e8a1fd6694cb9c876c914a516ef8dd84b4f84db2605be1a7388885ae91",
+    "voices/baotrang/meta.json": "eb2f68dde7d10da196b23adf0e276f77f9b4304e07e6517fc42b7a52104133f1",
+    "voices/baotrang/preview.wav": "cfe47bfeabb0177c9f346bae41a42c655ee4531184938d536317470be6ab5cfd",
+    "voices/baotrang/voice.npz": "abbc5807cc4767e7c62cc59f7b7cd04b4b7e0dba176086447a0c114578cf695a",
+    "voices/giahuy/meta.json": "6cea4affa14ab3bcf1ceb6be3a5dab21271463db447f5486b8c5a94ec3e8714c",
+    "voices/giahuy/preview.wav": "16feeedc4bc930bbe5aad4e657d1df78e60abc11fcac179a42f75c0d268b25d1",
+    "voices/giahuy/voice.npz": "3979a8369000eaaee1130801c1cacdadddc12e8d9a4a604be7430c4bcc6df32e",
+    "voices/hamy/meta.json": "9b29222f8a8c4b73a6738fae2b62f322be3085f63888409fab93d3b6b1459b5d",
+    "voices/hamy/preview.wav": "4bc33835023d7786bc75cb6c5c2681b1aec1ca3fb01300044b30d2161b29a171",
+    "voices/hamy/voice.npz": "a864c127386f74976154c840875f6ad615d74c377768bc6edcb75e3278f228b7",
+    "voices/huuduc/meta.json": "84869f386fe884418da285a22b95d6a79da5037d029425e44f81f5e9ce54ee19",
+    "voices/huuduc/preview.wav": "8241e4cefd7bc526e101f0d0db7a793b9e2159ffae9f2f2e3c1cc94edebec184",
+    "voices/huuduc/voice.npz": "d7a6370180263093eb9dd009661ba24b5309f0ba94ec18d8ff2323c80616a7eb",
+    "voices/index.json": "13637f10cb361ee90d67ef0932126e8bf835b4b1ee6e038b9a769d62284456db",
+    "voices/kimoanh/meta.json": "84f61033f18ca44dabdf6733c6e963678673b627eb9b3499ad91ea835d4f9e96",
+    "voices/kimoanh/preview.wav": "235bbe6aac7abbac191b2302ff52e51422076bf8117cd4142de1da7fe837a806",
+    "voices/kimoanh/voice.npz": "0aee413f25eae30123f930bd525d31a3b5a20c0803b4899305c2ff4a69466946",
+    "voices/maichi/meta.json": "d3a1f42ba589ab26630f64d9e561f6409e3138b3ae34116a6f1c730b3942bfe9",
+    "voices/maichi/preview.wav": "987b84f2287607d58d08b4979f0bf5387a8235bc2eff28263065de34481caa67",
+    "voices/maichi/voice.npz": "34bbc62df623764c5cf50b840bb27eb590b2385d7a72b9728494636ef677c6e6",
+    "voices/quangminh/meta.json": "eeb63a9835974d1122f9b6fb94bd5a8bfb3bcf7d718cf13ad75e5bc618a5d17f",
+    "voices/quangminh/preview.wav": "0257b6868a5ee37b2ef0f54d35d06c9d193c0358b2e66edc2ea7e1248608cb39",
+    "voices/quangminh/voice.npz": "4d2acb18f831ade23ed2d02e7b749fa745c95e9ee305795c5ddeb75f93d35fdb",
+    "voices/tiendat/meta.json": "a62d71ef35fc9e6b01bae0ba3fdfbfeee660bb1052a52077dcbb09db7f2d0f21",
+    "voices/tiendat/preview.wav": "833a33be52c083c56a11783e67d8cd953b794b8a4334e15e1c14bf11adaf966c",
+    "voices/tiendat/voice.npz": "a076fe7b938ad057652ffc4614678395edad90ab5cdc74546f3977636de15d0a"
+  },
+  "int8": {
+    "LICENSE": "1b7a4bb52d63c40e935f60bb9fa28b494f7b9498fc12068266b993d7e4cf7749",
+    "README.md": "32202ea912c5793d2c5713b703975b378cad309d19112bbbb08c8e771b710305",
+    "onnx/local_frame_decode.onnx": "0348d1b75d9e3383b27af5b4e9772dedc03a60bcc3f029c8df88505352710340",
+    "onnx/prefix_step.onnx": "b15b9abccf6226eef5b41d6effee2e4ca36155d63b883a149021da1bd6c8e48f",
+    "onnx/text_encoder.onnx": "6bb80d08a436f451f57d3500e0586ba4fd2d2651097dcde5e59ca900272ccf1f"
+  },
+  "maichi_20260915": {
+    "voices/maichi/meta.json": "39cb20636913f2ad28294a4d2aaeb7fa811c0412a29713b8c0fec37bd2ae165c",
+    "voices/maichi/preview.wav": "978a62c9d93cd2a955005c5c9ffac6f3b8a37cc60fb85656e950c119d97c1dff",
+    "voices/maichi/voice.npz": "d49e0a406d3a005e95f0a19476426973946c4a97e0087eefd638de222913ae3c"
+  }
+}

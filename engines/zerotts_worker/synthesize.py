@@ -4,6 +4,7 @@ import argparse
 import gc
 import json
 import sys
+import tempfile
 from pathlib import Path
 
 UNCONDITIONED_VOICE_ID = "__unconditioned__"
@@ -56,10 +57,19 @@ def _prepare_segments(text: str, language: str, options: dict) -> list[str]:
         prepared = normalize_vi_text(prepared)
     if bool(options.get("normalize_punctuation", True)):
         prepared = normalize_punctuation(prepared)
-    segments = chunk_text(
-        prepared,
-        max_chunk_sec=float(options.get("max_chunk_sec", 15.0)),
-    )
+    # The INT8 model can emit end-of-audio at the first sentence boundary
+    # when the SDK packs multiple sentences. Preserve legacy FP32 packing.
+    if options.get("_separate_sentences"):
+        from zerotts.chunking import split_sentences
+
+        parts = split_sentences(prepared)
+    else:
+        parts = [prepared]
+    segments = [
+        segment
+        for part in parts
+        for segment in chunk_text(part, max_chunk_sec=float(options.get("max_chunk_sec", 15.0)))
+    ]
     if bool(options.get("clean_segment_punctuation", True)):
         segments = [clean_segment_punctuation(item) for item in segments]
     return [item for item in segments if item and item.strip()]
@@ -127,6 +137,7 @@ def _synthesize(payload: dict) -> None:
 
     model_root = Path(payload["model_root"])
     options = dict(payload.get("options") or {})
+    options["_separate_sentences"] = bool((payload.get("runtime") or {}).get("separate_sentences"))
     tts = _load_model(model_root, options)
     voice = _voice_value(payload.get("speaker_id"))
     language = str(payload.get("language") or "vi")
@@ -139,24 +150,22 @@ def _synthesize(payload: dict) -> None:
         segments = _prepare_segments(str(chunk.get("text") or ""), language, options)
         if not segments:
             raise ValueError("Đoạn ZeroTTS không có nội dung hợp lệ.")
-        parts: list[np.ndarray] = []
-        for index, segment in enumerate(segments):
-            audio = _synthesize_segment(tts, segment, voice, options)
-            if audio.size == 0:
-                raise ValueError("ZeroTTS trả về audio rỗng.")
-            parts.append(audio)
-            if index < len(segments) - 1 and gap_seconds > 0:
-                parts.append(
-                    np.zeros(int(tts.sample_rate * gap_seconds), dtype=np.float32)
-                )
         output = Path(chunk["output_path"])
         output.parent.mkdir(parents=True, exist_ok=True)
-        sf.write(
-            str(output),
-            np.concatenate(parts),
-            int(tts.sample_rate),
-            subtype="PCM_16",
-        )
+        # Batch readers watch the final filename. Publish only a closed WAV,
+        # and keep at most one internal segment plus its pause in memory.
+        with tempfile.TemporaryDirectory(dir=output.parent, prefix=".zero-") as scratch:
+            staged = Path(scratch) / "audio.wav"
+            with sf.SoundFile(str(staged), mode="w", samplerate=int(tts.sample_rate),
+                              channels=1, subtype="PCM_16") as wav:
+                for index, segment in enumerate(segments):
+                    audio = _synthesize_segment(tts, segment, voice, options)
+                    if not audio.size or not np.isfinite(audio).all():
+                        raise ValueError("ZeroTTS trả về audio rỗng hoặc không hợp lệ.")
+                    wav.write(audio)
+                    if index < len(segments) - 1 and gap_seconds > 0:
+                        wav.write(np.zeros(int(tts.sample_rate * gap_seconds), dtype=np.float32))
+            staged.replace(output)
 
 
 def _serve() -> None:

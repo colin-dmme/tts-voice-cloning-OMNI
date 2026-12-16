@@ -20,6 +20,7 @@ from omni_tts_core.engines.base import (
     TtsEngineResult,
 )
 from omni_tts_core.engines.batch_progress import report_ready_chunks
+from omni_tts_core.engines.subprocess_tools import stop_worker_tree
 from omni_tts_core.model_registry import ModelSpec
 from omni_tts_core.paths import PROJECT_ROOT, project_path
 from omni_tts_core.progress import check_cancel
@@ -54,21 +55,20 @@ class _JsonLineWorker:
         self.environment = environment or {}
         self._stderr_tail = deque(maxlen=24)
 
-    def close(self) -> None:
+    def close(self, *, abort: bool = False) -> None:
         process = self._process
         self._process = None
         if process is None or process.poll() is not None:
+            return
+        if abort:
+            stop_worker_tree(process)
             return
         try:
             if process.stdin is not None:
                 process.stdin.close()
             process.wait(timeout=3)
-        except Exception:
-            try:
-                process.terminate()
-                process.wait(timeout=2)
-            except Exception:
-                process.kill()
+        except (OSError, subprocess.TimeoutExpired):
+            stop_worker_tree(process)
 
     def run(self, payload: dict, *, timeout: float, cancel_event, tick_callback) -> None:
         with self._lock:
@@ -83,10 +83,10 @@ class _JsonLineWorker:
             deadline = time.monotonic() + timeout
             while True:
                 if cancel_event is not None and cancel_event.is_set():
-                    self.close()
+                    self.close(abort=True)
                     check_cancel(cancel_event)
                 if time.monotonic() >= deadline:
-                    self.close()
+                    self.close(abort=True)
                     raise GenerationError(
                         f"{self.provider_label} xử lý quá lâu và đã bị dừng."
                     )
@@ -94,7 +94,11 @@ class _JsonLineWorker:
                     line = responses.get(timeout=0.1)
                     break
                 except queue.Empty:
-                    tick_callback()
+                    try:
+                        tick_callback()
+                    except Exception:
+                        self.close(abort=True)
+                        raise
                     if process.poll() is not None:
                         error = "".join(self._stderr_tail)
                         self._process = None

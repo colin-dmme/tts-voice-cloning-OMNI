@@ -10,6 +10,39 @@ import psutil
 from omni_tts_core.progress import check_cancel
 
 
+def stop_worker_tree(process: subprocess.Popen[str]) -> None:
+    """Wait for this worker's children to release files before scratch cleanup."""
+    if process.poll() is not None:
+        return
+    # On Windows a venv python.exe can be a launcher. Terminating only that
+    # launcher leaves the interpreter (and possibly a native server) alive.
+    try:
+        root = psutil.Process(process.pid)
+        children = root.children(recursive=True) if process.poll() is None else []
+    except (psutil.Error, OSError):
+        children = []
+    for child in reversed(children):
+        try:
+            child.terminate()
+        except psutil.Error:
+            pass
+    if process.poll() is None:
+        process.terminate()
+    _, pending = psutil.wait_procs(children, timeout=2)
+    for child in pending:
+        try:
+            child.kill()
+        except psutil.Error:
+            pass
+    if pending:
+        psutil.wait_procs(pending, timeout=2)
+    try:
+        process.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=2)
+
+
 class WorkerProcessControl:
     def __init__(self, process: subprocess.Popen[str]) -> None:
         self.process = process

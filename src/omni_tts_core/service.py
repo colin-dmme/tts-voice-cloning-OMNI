@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from threading import Event, Lock
 from typing import Callable
@@ -21,6 +22,7 @@ from omni_tts_core.higgs.custom_voices import (
 )
 from omni_tts_core.higgs.script import compile_higgs_chunks, validate_higgs_script
 from omni_tts_core.model_catalog import open_catalog
+from omni_tts_core.paths import PROJECT_ROOT
 from omni_tts_core.engines.base import BaseTtsEngine, TtsEngineRequest, TtsEngineResult
 from omni_tts_core.jobs.store import JobStore
 from omni_tts_core.model_registry import ModelRegistry, ModelSpec, effective_voice_input
@@ -487,6 +489,11 @@ class TtsService:
             return None
         return valid_codec_repo(codec_repo)
 
+    def fixed_voice_info(self, model_id: str):
+        from omni_tts_core.fixed_voices import fixed_voice_info
+
+        return fixed_voice_info(self.registry.get(model_id))
+
     def list_voice_presets(self, model_id: str, include_none: bool = True) -> list[tuple[str, str]]:
         spec = self.registry.get(model_id)
         choices = [(label, preset_id) for preset_id, label in spec.voice_presets.items()]
@@ -508,6 +515,7 @@ class TtsService:
         if not preset_id:
             return None
         spec = self.registry.get(model_id)
+        preset_id = spec.runtime.get("voice_aliases", {}).get(preset_id, preset_id)
         return preset_id if preset_id in spec.voice_presets else None
 
     def runtime_status_for(self, model_id: str) -> RuntimeStatus:
@@ -624,6 +632,7 @@ class TtsService:
         output_dir = _resolve_output_dir(request, job_dir)
         base_stem = _resolve_output_stem(request)
         output_dir.mkdir(parents=True, exist_ok=True)
+        _check_local_voice_space(spec, request, job_dir, output_dir, request.text)
         self.job_store.save_json(job_dir / "request.json", request)
         self.job_store.save_json(
             job_dir / "chunks.json",
@@ -1243,6 +1252,8 @@ class TtsService:
             request.overwrite,
         )
         output_dir.mkdir(parents=True, exist_ok=True)
+        source_text = "\n\n".join(unit.text for unit in units)
+        _check_local_voice_space(spec, request, job_dir, output_dir, source_text)
         self.job_store.save_json(job_dir / "request.json", request)
         self.job_store.save_json(
             job_dir / "split_units.json",
@@ -1251,7 +1262,6 @@ class TtsService:
                 "units": [{"index": unit.index, "text": unit.text} for unit in units],
             },
         )
-        source_text = "\n\n".join(unit.text for unit in units)
         pronunciation_report_path, pronunciation_analysis = (
             self._save_pronunciation_report(job_dir, request, source_text)
         )
@@ -1947,6 +1957,33 @@ def _clean_path(path: Path | None) -> Path | None:
     return path
 
 
+def _check_local_voice_space(spec, request, job_dir: Path, output_dir: Path, text: str) -> None:
+    if request.runtime_target == "remote" or (
+        spec.provider != "zerotts" and spec.runtime.get("vieneu_mode") != "v3turbo"
+    ):
+        return
+    # Estimate one mono PCM16 copy per location at six syllables/second.
+    estimate = len(text.split()) * 2 * 48000 // 6
+    scratch = PROJECT_ROOT / "outputs"
+    scratch = scratch if scratch.is_dir() else PROJECT_ROOT
+    try:
+        same_disk = scratch.stat().st_dev == output_dir.stat().st_dev
+    except OSError:
+        same_disk = False
+    for label, folder in (("thư mục tạm", job_dir), ("thư mục tạm", scratch),
+                          ("thư mục xuất", output_dir)):
+        try:
+            free = shutil.disk_usage(folder).free
+        except OSError:
+            continue  # Some virtual drives do not report capacity.
+        required = 16 * 1024**2 + estimate * (2 if same_disk else 1)
+        if free < required:
+            raise ConfigError(
+                f"Thiếu dung lượng ở {label} ({folder}). "
+                f"Ước tính cần {(required + 1024**2 - 1) // 1024**2} MiB trống."
+            )
+
+
 def _resolve_output_dir(request: GenerateSpeechRequest, default_job_dir: Path) -> Path:
     if request.output_dir:
         return request.output_dir
@@ -1965,6 +2002,10 @@ def _resolve_output_stem(request: GenerateSpeechRequest) -> str:
 
 
 def _validate_request_for_model(request: GenerateSpeechRequest, spec: ModelSpec) -> None:
+    if spec.runtime.get("cpu_only") and request.runtime_target == "cuda":
+        raise ConfigError(f"{spec.display_name} chỉ hỗ trợ CPU.")
+    if request.speaker_id and spec.runtime.get("voice_aliases"):
+        request.speaker_id = spec.runtime["voice_aliases"].get(request.speaker_id, request.speaker_id)
     if request.runtime_target == "remote":
         from omni_tts_shared.schemas import PC_EXECUTION_KINDS
 

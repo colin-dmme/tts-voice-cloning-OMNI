@@ -34,6 +34,7 @@ _REPO_RUNTIME_KEYS = (
     "lora_repo",
     "base_repo",
     "moss_tokenizer",
+    "onnx_codec_repo",
 )
 
 
@@ -136,6 +137,19 @@ class ModelStorage:
 
     def download(self, model_id: str) -> ModelStatus:
         spec = self.registry.get(model_id)
+        if spec.model_id == "zerotts_202m_onnx_int8":
+            from omni_tts_core.zerotts_int8 import install_int8
+
+            if not self.is_installed(spec):
+                self._ensure_worker(spec)
+                try:
+                    install_int8(spec, self.registry.get("zerotts_202m_official").local_path)
+                except ModelDownloadError:
+                    raise
+                except Exception as exc:
+                    raise ModelDownloadError(f"Không thể chuẩn bị ZeroTTS INT8: {exc}") from exc
+                self._size_cache.clear()
+            return self.status_for(spec)
         if spec.source_kind == "manual":
             raise ConfigError(
                 f"{spec.display_name} là package local. Hãy dùng Nhập model local "
@@ -394,16 +408,12 @@ class ModelStorage:
     def _precache_hf_repos(self, spec: ModelSpec) -> None:
         hf_cache = str(ensure_hf_hub_cache_root())
         for repo in _repos_for_spec(spec):
-            allow_patterns = (
-                _runtime_list(spec, "download_allow_patterns")
-                if repo == spec.hf_repo
-                else []
-            )
-            if not self.is_hf_cached(repo, required_patterns=allow_patterns):
+            allow_patterns = _cache_patterns(spec, repo)
+            revision = _cache_revision(spec, repo)
+            if not self.is_hf_cached(repo, required_patterns=allow_patterns, revision=revision):
                 try:
                     kwargs = {"repo_id": repo, "cache_dir": hf_cache}
-                    revision = _runtime_text(spec, "hf_revision")
-                    if repo == spec.hf_repo and revision:
+                    if revision:
                         kwargs["revision"] = revision
                     if allow_patterns:
                         kwargs["allow_patterns"] = allow_patterns
@@ -415,11 +425,8 @@ class ModelStorage:
         return all(
             self.is_hf_cached(
                 repo,
-                required_patterns=(
-                    _runtime_list(spec, "download_allow_patterns")
-                    if repo == spec.hf_repo
-                    else []
-                ),
+                revision=_cache_revision(spec, repo),
+                required_patterns=_cache_patterns(spec, repo),
             )
             for repo in _repos_for_spec(spec)
         )
@@ -428,6 +435,7 @@ class ModelStorage:
     def is_hf_cached(
         hf_repo: str,
         required_patterns: list[str] | None = None,
+        revision: str = "",
     ) -> bool:
         patterns = [pattern for pattern in (required_patterns or []) if pattern]
         for cache_dir in hf_repo_cache_dirs(hf_repo):
@@ -435,7 +443,7 @@ class ModelStorage:
             if not snapshots.exists():
                 continue
             for snapshot in snapshots.iterdir():
-                if not snapshot.is_dir():
+                if not snapshot.is_dir() or (revision and snapshot.name != revision):
                     continue
                 if not patterns:
                     return True
@@ -511,6 +519,29 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _cache_patterns(spec: ModelSpec, repo: str) -> list[str]:
+    if repo == spec.hf_repo:
+        return _runtime_list(spec, "download_allow_patterns")
+    if repo == spec.runtime.get("onnx_codec_repo"):
+        return [
+            "codec_browser_onnx_meta.json",
+            "moss_audio_tokenizer_decode_full.onnx",
+            "moss_audio_tokenizer_decode_shared.data",
+            "moss_audio_tokenizer_decode_step.onnx",
+            "moss_audio_tokenizer_encode.onnx",
+            "moss_audio_tokenizer_encode.data",
+        ]
+    return []
+
+
+def _cache_revision(spec: ModelSpec, repo: str) -> str:
+    if repo == spec.hf_repo:
+        return _runtime_text(spec, "hf_revision")
+    if repo == spec.runtime.get("onnx_codec_repo"):
+        return _runtime_text(spec, "onnx_codec_revision")
+    return ""
 
 
 def _repos_for_spec(spec: ModelSpec) -> list[str]:

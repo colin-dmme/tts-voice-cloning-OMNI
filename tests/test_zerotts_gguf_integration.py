@@ -56,7 +56,10 @@ class ZeroTtsGgufCatalogTest(unittest.TestCase):
             item for item in self.registry.tts_models() if item.provider == "zerotts"
         ]
 
-        self.assertEqual(len(zero_models), 4)
+        self.assertEqual(
+            {item.model_id for item in zero_models},
+            {*expected_files, "zerotts_202m_official", "zerotts_202m_onnx_int8"},
+        )
         for model_id, model_file in expected_files.items():
             spec = self.registry.get(model_id)
             self.assertEqual(

@@ -41,7 +41,6 @@ from PySide6.QtWidgets import (
 )
 
 from omni_tts_core.file_queue import (
-    STATUS_LABELS,
     FileQueuePronunciationMode,
     FileQueueStatus,
     FileQueueStore,
@@ -71,6 +70,7 @@ from omni_tts_core.ui_presenters.history_details import format_history_settings
 from omni_tts_core.ui_presenters.results import result_output_manifest
 from omni_tts_core.ui_presenters.settings_state import GenerationSettings
 from omni_tts_core.ui_presenters.search import matches_search
+from omni_tts_core.fixed_voices import matches_voice
 from omni_tts_ui_qt.background import GenerationWorker
 from omni_tts_ui_qt.context import AppContext
 from omni_tts_ui_qt.dialogs.authoring_director_dialog import (
@@ -254,21 +254,33 @@ class StudioPage(QWidget):
         title.setObjectName("sidebarTitle")
         self.voice_search = QLineEdit()
         self.voice_search.setPlaceholderText("Tìm giọng…")
+        self._fixed_samples = {}
+        self.voice_gender = QComboBox()
+        self.voice_gender.addItems(["Tất cả", "Nữ", "Nam"])
+        self.voice_style = QComboBox()
+        self.voice_style.addItems(["Mọi thể loại", "Kể chuyện", "Tin tức", "Bình luận", "Hoạt hình"])
+        filters = QHBoxLayout()
+        for combo in (self.voice_gender, self.voice_style):
+            filters.addWidget(combo)
+            combo.currentIndexChanged.connect(lambda: self._filter_voices(self.voice_search.text()))
         self.voice_list = QListWidget()
         self.voice_list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.voice_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.voice_preview_button = QPushButton("▶ Nghe giọng mẫu")
         self.voice_preview_button.setEnabled(False)
         self.voice_preview_button.setToolTip(
-            "Mở audio mẫu của profile giọng bằng trình nghe nhạc mặc định. "
-            "Giọng cố định của model không có file mẫu sẵn nên không nghe thử được."
+            "Nghe tệp mẫu trên máy. Với ZeroTTS, bấm Dùng giọng này để áp dụng."
         )
+        self.apply_voice_button = QPushButton("Dùng giọng này")
+        self.apply_voice_button.clicked.connect(lambda: self._on_voice_selected(self.voice_list.currentItem()))
         layout.addWidget(title)
         layout.addWidget(self.voice_search)
+        layout.addLayout(filters)
         layout.addWidget(self.voice_list, 1)
         layout.addWidget(self.voice_preview_button)
+        layout.addWidget(self.apply_voice_button)
         self.voice_search.textChanged.connect(self._filter_voices)
-        self.voice_list.itemClicked.connect(self._on_voice_selected)
+        self.voice_list.itemClicked.connect(self._voice_clicked)
         self.voice_list.currentItemChanged.connect(self._update_voice_preview_button)
         self.voice_list.itemDoubleClicked.connect(self._preview_voice_item)
         self.voice_list.customContextMenuRequested.connect(self._voice_context_menu)
@@ -280,6 +292,9 @@ class StudioPage(QWidget):
         model_id = self.settings_panel.current_model_id()
         self._current_model_id = model_id
         self.voice_list.clear()
+        self._fixed_samples = self.ctrl.service.fixed_voice_info(model_id) if model_id else {}
+        for widget in (self.voice_gender, self.voice_style, self.apply_voice_button):
+            widget.setVisible(bool(self._fixed_samples))
         try:
             presets = self.ctrl.voice_preset_choices(model_id, include_none=False)
         except Exception:
@@ -287,13 +302,15 @@ class StudioPage(QWidget):
         for label, voice_id in presets:
             item = QListWidgetItem(f"🎧  {label}")
             item.setData(Qt.ItemDataRole.UserRole, ("fixed", voice_id))
+            if self._fixed_samples:
+                item.setToolTip(label + "\nChọn để nghe thử. Bấm Dùng giọng này để áp dụng.")
             self.voice_list.addItem(item)
         settings = self.settings_panel.current_settings()
         for label, voice_id in self.ctrl.higgs_custom_voice_choices(settings):
             item = QListWidgetItem(f"🎧  {label}")
             item.setData(Qt.ItemDataRole.UserRole, ("fixed", voice_id))
             self.voice_list.addItem(item)
-        for name, profile_id in self.ctrl.voice_profile_choices():
+        for name, profile_id in ([] if self._fixed_samples else self.ctrl.voice_profile_choices()):
             item = QListWidgetItem(f"🗣  {name}  ·  Profile")
             item.setData(Qt.ItemDataRole.UserRole, ("profile", profile_id))
             self.voice_list.addItem(item)
@@ -305,12 +322,28 @@ class StudioPage(QWidget):
         self._update_voice_preview_button()
 
     def _filter_voices(self, text: str) -> None:
-        needle = text
+        gender = self.voice_gender.currentText().casefold() if self.voice_gender.currentIndex() > 0 else ""
+        style = self.voice_style.currentText().casefold() if self.voice_style.currentIndex() > 0 else ""
         for row in range(self.voice_list.count()):
             item = self.voice_list.item(row)
-            item.setHidden(not matches_search(item.text(), needle))
+            data = item.data(Qt.ItemDataRole.UserRole)
+            info = self._fixed_samples.get(data[1]) if data else None
+            show = matches_voice(item.text(), text, info)
+            if self._fixed_samples:
+                if gender:
+                    show = show and bool(info and info.gender.casefold() == gender)
+                if style:
+                    show = show and bool(info and style in info.tags)
+            item.setHidden(not show)
+        self._update_voice_preview_button()
 
-    def _on_voice_selected(self, item: QListWidgetItem) -> None:
+    def _voice_clicked(self, item: QListWidgetItem) -> None:
+        if not self._fixed_samples:
+            self._on_voice_selected(item)
+
+    def _on_voice_selected(self, item: QListWidgetItem | None) -> None:
+        if not item or item.isHidden():
+            return
         data = item.data(Qt.ItemDataRole.UserRole)
         if not data:
             return
@@ -328,26 +361,42 @@ class StudioPage(QWidget):
         return value if mode == "profile" else None
 
     def _update_voice_preview_button(self, *_args) -> None:
-        enabled = self._voice_item_profile_id(self.voice_list.currentItem()) is not None
-        self.voice_preview_button.setEnabled(enabled)
+        item = self.voice_list.currentItem()
+        data = item.data(Qt.ItemDataRole.UserRole) if item and not item.isHidden() else None
+        self.apply_voice_button.setEnabled(bool(data))
+        self.voice_preview_button.setEnabled(bool(data and self._can_preview(item)))
+
+    def _can_preview(self, item: QListWidgetItem | None) -> bool:
+        data = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if not data:
+            return False
+        info = self._fixed_samples.get(data[1])
+        return data[0] == "profile" or bool(info and info.preview)
 
     def _preview_current_voice(self) -> None:
         self._preview_voice_item(self.voice_list.currentItem())
 
     def _preview_voice_item(self, item: QListWidgetItem | None) -> None:
+        if not self._can_preview(item):
+            return
         profile_id = self._voice_item_profile_id(item)
         if profile_id is None:
+            voice_id = item.data(Qt.ItemDataRole.UserRole)[1]
+            self._play_audio(lambda: self.ctrl.play_fixed_voice_sample(self._current_model_id, voice_id))
             return
         self._play_audio(lambda: self.ctrl.play_voice_profile_sample(profile_id))
 
     def _voice_context_menu(self, position) -> None:
         item = self.voice_list.itemAt(position)
         profile_id = self._voice_item_profile_id(item)
-        if profile_id is None:
+        if not self._can_preview(item):
             return
         menu = QMenu(self)
         menu.addAction("▶ Nghe giọng mẫu", lambda: self._preview_voice_item(item))
-        menu.addAction("Mở thư mục audio mẫu", lambda: self._open_profile_folder(profile_id))
+        if profile_id:
+            menu.addAction("Mở thư mục audio mẫu", lambda: self._open_profile_folder(profile_id))
+        else:
+            menu.addAction("Dùng giọng này", lambda: self._on_voice_selected(item))
         menu.exec(self.voice_list.viewport().mapToGlobal(position))
 
     def _open_profile_folder(self, profile_id: str) -> None:

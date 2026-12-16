@@ -167,7 +167,7 @@ class ZeroTtsDeclarativeSettingsTest(unittest.TestCase):
             provider_index = panel.provider_combo.findData("zerotts")
             self.assertGreaterEqual(provider_index, 0)
             self.assertEqual(
-                panel.provider_combo.itemText(provider_index), "ZeroTTS (4)"
+                panel.provider_combo.itemText(provider_index), "ZeroTTS (5)"
             )
 
             panel._select_model("zerotts_202m_gguf_q8_0")
@@ -193,6 +193,24 @@ class ZeroTtsDeclarativeSettingsTest(unittest.TestCase):
             self.assertEqual(len(onnx_values), 22)
             self.assertIn("cfg_scale", onnx_values)
             self.assertIn("warmup", onnx_values)
+            panel.declarative_provider_group.set_values({"audio_topk": 29})
+            panel._select_model("zerotts_202m_onnx_int8")
+            self.assertEqual(len(panel.declarative_provider_group.values()), 22)
+            panel.declarative_provider_group.set_values({"audio_topk": 55})
+            panel._select_model("zerotts_202m_official")
+            self.assertEqual(panel.declarative_provider_group.values()["audio_topk"], 29)
+            panel._select_model("zerotts_202m_onnx_int8")
+            self.assertEqual(panel.declarative_provider_group.values()["audio_topk"], 55)
+            for model, saved, expected in (
+                ("vieneu_v3_turbo_387", "Mạnh Dũng", "Quốc Tuấn"),
+                ("vieneu_v3_turbo", "Mạnh Dũng", "Mạnh Dũng"),
+                ("vieneu_v3_turbo", "Ngọc Huyền", "Ngọc Huyền"),
+                ("zerotts_202m_onnx_int8", "maichi_20260915", "maichi_20260915"),
+                ("zerotts_202m_official", "maichi", "maichi"),
+            ):
+                panel.load_preferences({"model_id": model, "voice_source_mode": "fixed", "speaker_id": saved})
+                self.assertEqual(panel.current_settings().model_id, model)
+                self.assertEqual(panel.current_settings().speaker_id, expected)
             panel.close()
 
 

@@ -118,6 +118,7 @@ class TkinterApp(GenerationTabsMixin):
         self.language_combos: list[ttk.Combobox] = []
         self.profile_combos: list[ttk.Combobox] = []
         self.speaker_combos: list[ttk.Combobox] = []
+        self.sample_buttons: list[ttk.Button] = []
         self.voice_mode_frames: list[ttk.Frame] = []
         self.fixed_voice_frames: list[ttk.Frame] = []
         self.profile_voice_frames: list[ttk.Frame] = []
@@ -424,6 +425,7 @@ class TkinterApp(GenerationTabsMixin):
     def _speaker_label_for_id(self, model_id: str, speaker_id: str | None) -> str:
         if not speaker_id:
             return NO_VOICE_PRESET_LABEL
+        speaker_id = self.controller.valid_voice_preset_id(model_id, speaker_id) or speaker_id
         for label, preset_id in self.controller.voice_preset_choices(model_id):
             if preset_id == speaker_id:
                 return label
@@ -1734,6 +1736,57 @@ class TkinterApp(GenerationTabsMixin):
     def on_voice_preset_changed(self) -> None:
         self.apply_model_capabilities(allow_empty_preset=True)
 
+    def browse_fixed_samples(self) -> None:
+        from omni_tts_core.fixed_voices import matches_voice, preview_path
+        from omni_tts_core.media_player import MediaPlayerService
+
+        model = self._current_model_id()
+        service = self.controller.service
+        spec = service.registry.get(model)
+        samples = service.fixed_voice_info(model)
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Nghe thử giọng ZeroTTS")
+        dialog.transient(self.root)
+        query = tk.StringVar(master=dialog)
+        ttk.Label(dialog, text="Tìm theo tên, giới tính hoặc thể loại đọc").pack(anchor="w", padx=12, pady=6)
+        ttk.Entry(dialog, textvariable=query).pack(fill="x", padx=12)
+        choices = tk.Listbox(dialog, width=62, height=10, exportselection=False)
+        choices.pack(fill="both", expand=True, padx=12, pady=8)
+        visible = []
+
+        def refresh(*_):
+            choices.delete(0, "end")
+            visible.clear()
+            for key, info in samples.items():
+                label = spec.voice_presets[key]
+                if info.preview and matches_voice(label, query.get(), info):
+                    choices.insert("end", label)
+                    visible.append(key)
+            if visible:
+                choices.selection_set(0)
+
+        def choose(apply=False):
+            if not choices.curselection():
+                return
+            key = visible[choices.curselection()[0]]
+            if apply:
+                if model == self._current_model_id():
+                    self.speaker_var.set(self._speaker_label_for_id(model, key))
+                    self.on_voice_preset_changed()
+                dialog.destroy()
+                return
+            try:
+                MediaPlayerService().play_first_available([preview_path(spec, key)])
+            except Exception as exc:
+                messagebox.showerror("Không phát được mẫu", str(exc), parent=dialog)
+
+        query.trace_add("write", refresh)
+        choices.bind("<Double-Button-1>", lambda event: choose())
+        ttk.Button(dialog, text="Nghe mẫu", command=choose).pack(side="left", padx=12, pady=10)
+        ttk.Button(dialog, text="Dùng giọng này", command=lambda: choose(True)).pack(side="right", padx=12)
+        refresh()
+        dialog.grab_set()
+
     def on_voice_source_mode_changed(self) -> None:
         descriptor = self.controller.generation_form_descriptor(
             self._current_model_id(),
@@ -1836,6 +1889,11 @@ class TkinterApp(GenerationTabsMixin):
             self.voice_profile_var.set("Không dùng profile")
 
         speaker_state = "readonly" if descriptor.show_fixed_voice else "disabled"
+        for button in self.sample_buttons:
+            if descriptor.show_fixed_voice and self.controller.provider_of_model(model_id) == "zerotts":
+                button.pack(anchor="w", pady=(0, 6))
+            else:
+                button.pack_forget()
         for combo in self.speaker_combos:
             combo.configure(state=speaker_state)
         if self.speaker_var.get() not in self.speaker_map:

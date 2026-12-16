@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
@@ -237,6 +239,43 @@ class ZeroTtsWorkerTest(unittest.TestCase):
                 "max_chunk_frames": 8,
             },
         )
+
+    def test_only_int8_synthesizes_each_sentence_separately(self) -> None:
+        worker = _load_worker_module()
+        text = "Huy đi qua cầu gỗ. Một chú chim sẻ sà xuống."
+        registry = ModelRegistry()
+        chunking = SimpleNamespace(
+            chunk_text=lambda part, **_: [part],
+            split_sentences=lambda paragraph: [s.strip() + "." for s in paragraph.split(".") if s],
+            clean_segment_punctuation=lambda part: part,
+            normalize_punctuation=lambda part: part,
+        )
+        modules = {
+            "zerotts.chunking": chunking,
+            "zerotts.text_norm": SimpleNamespace(normalize_vi_text=lambda part: part),
+        }
+        with tempfile.TemporaryDirectory() as folder, patch.dict(sys.modules, modules):
+            target = Path(folder) / "test.wav"
+            payload = {
+                "model_root": folder, "speaker_id": "giahuy", "language": "vi",
+                "chunks": [{"text": text, "output_path": str(target)}],
+            }
+            with (
+                patch.object(worker, "_load_model", return_value=SimpleNamespace(sample_rate=48000)),
+                patch.object(worker, "_synthesize_segment", return_value=np.ones(80, np.float32)) as run,
+            ):
+                for mid in ("zerotts_202m_official", "zerotts_202m_onnx_int8"):
+                    payload["runtime"] = registry.get(mid).runtime
+                    run.reset_mock()
+                    worker._synthesize(payload)
+                    actual = [call.args[1] for call in run.call_args_list]
+                    self.assertEqual(actual, chunking.split_sentences(text) if "int8" in mid else [text])
+                original = target.read_bytes()
+                run.side_effect = [np.ones(80, np.float32), np.array([np.nan])]
+                with self.assertRaisesRegex(ValueError, "không hợp lệ"):
+                    worker._synthesize(payload)
+                self.assertEqual(target.read_bytes(), original)
+                self.assertFalse(list(Path(folder).glob(".zero-*")))
 
     def test_unconditioned_voice_disables_cfg(self) -> None:
         worker = _load_worker_module()

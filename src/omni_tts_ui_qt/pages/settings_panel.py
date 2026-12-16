@@ -1667,7 +1667,10 @@ class SettingsPanel(QScrollArea):
             self.join_split.setChecked(bool(data.get("join_split_output_audio", False)))
             self._set_combo(self.profile_combo, data.get("voice_profile_id"))
             self._set_combo(self.design_combo, data.get("designed_voice_id"))
-            self._set_combo(self.fixed_voice_combo, data.get("speaker_id"))
+            speaker = data.get("speaker_id")
+            if speaker and self.current_model_id() and self.fixed_voice_combo.findData(speaker) < 0:
+                speaker = self.ctrl.valid_voice_preset_id(self.current_model_id(), speaker) or speaker
+            self._set_combo(self.fixed_voice_combo, speaker)
             self._set_combo(self.omnivoice_num_step, data.get("omnivoice_num_step"))
             self._load_tuning(data)
             # Endpoint settings belong to the Higgs provider profile and must

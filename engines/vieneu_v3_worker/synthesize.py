@@ -16,21 +16,22 @@ _TTS_KEY = ""
 _REFERENCE_CACHE: OrderedDict[tuple[str, bool], dict] = OrderedDict()
 
 
-def main() -> None:
+def main(factory=None, *, worker_name="vieneu_v3_worker", worker_label="VieNeu v3") -> None:
     args = _parse_args()
     if args.describe:
-        print(json.dumps(_describe(), ensure_ascii=False))
+        print(json.dumps(_describe(worker_name, worker_label), ensure_ascii=False))
         return
     try:
-        from vieneu import Vieneu
+        if factory is None:
+            from vieneu import Vieneu as factory
 
         if args.serve:
-            _serve(Vieneu)
+            _serve(factory)
             return
         if args.request is None:
             raise ValueError("Thiếu --request cho VieNeu v3 worker.")
         payload = json.loads(args.request.read_text(encoding="utf-8-sig"))
-        _run(Vieneu, payload)
+        _run(factory, payload)
     except Exception as exc:
         raise SystemExit(f"VieNeu v3 worker lỗi: {_friendly_error(exc)}") from exc
 
@@ -82,6 +83,7 @@ def _cached_tts(vieneu_factory: type, payload: dict) -> Any:
         "backend",
         "onnx_repo",
         "onnx_dir",
+        "codec_dir",
         "precision",
         "onnx_subfolder",
         "threads",
@@ -146,7 +148,7 @@ def _serve(vieneu_factory: type) -> None:
         sys.stdout.flush()
 
 
-def _describe() -> dict[str, Any]:
+def _describe(worker_name="vieneu_v3_worker", worker_label="VieNeu v3") -> dict[str, Any]:
     presets, default_voice = _preset_catalog()
     sdk_defaults = _sdk_v3_defaults()
     onnx_providers: list[str] = []
@@ -169,8 +171,8 @@ def _describe() -> dict[str, Any]:
     except Exception:
         pass
     return {
-        "worker": "vieneu_v3_worker",
-        "worker_label": "VieNeu v3",
+        "worker": worker_name,
+        "worker_label": worker_label,
         "sdk_version": _package_version("vieneu"),
         "sea_g2p_version": _package_version("sea-g2p"),
         "backend_default": sdk_defaults.get("backend", "auto"),

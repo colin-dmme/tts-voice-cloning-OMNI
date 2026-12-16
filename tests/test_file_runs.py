@@ -86,6 +86,52 @@ def test_snapshot_is_immutable_and_survives_reopen(runs):
     assert service.get(run_id).can_resume
 
 
+def test_fixed_voice_changed_or_missing_blocks_resume(runs, monkeypatch, tmp_path):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from omni_tts_core import file_runs
+    from omni_tts_core.model_registry import ModelRegistry
+
+    service, item = runs
+    settings = GenerationSettings(model_id="zerotts_202m_official", speaker_id="maichi")
+    spec = replace(ModelRegistry().get(settings.model_id), local_path=tmp_path)
+    monkeypatch.setattr(file_runs, "_voice_registry", lambda: SimpleNamespace(get=lambda _: spec))
+    voice = tmp_path / "voices/maichi/voice.npz"
+    voice.parent.mkdir(parents=True)
+    voice.write_bytes(b"original")
+    run_id = service.snapshots.capture(item.item_id, item.source_path, settings)
+    service.snapshots.update(run_id, status="failed")
+    settings.speaker_id = "giahuy"
+    assert service.validate_resume(run_id).settings.speaker_id == "maichi"
+    voice.write_bytes(b"modified")
+    with pytest.raises(OmniTtsError, match="phiên bản giọng"):
+        service.validate_resume(run_id)
+    voice.unlink()
+    with pytest.raises(OmniTtsError, match="phiên bản giọng"):
+        service.validate_resume(run_id)
+    voice.write_bytes(b"original")
+    assert service.validate_resume(run_id).can_resume
+    # 0.6.9 snapshots have only source/profile/preset hashes.
+    with service.snapshots.queue._connect() as db:
+        saved = json.loads(service.snapshots.get(run_id)["input_identity_json"])
+        assert saved.pop("fixed_voice")["voice"] == "maichi"
+        db.execute("UPDATE file_runs SET input_identity_json=? WHERE run_id=?",
+                   (json.dumps(saved), run_id))
+    assert service.validate_resume(run_id).settings.speaker_id == "maichi"
+    item.source_path.write_text("Đã sửa.", encoding="utf-8")
+    with pytest.raises(OmniTtsError, match="[Nn]guồn"):
+        service.validate_resume(run_id)
+
+
+def test_remote_run_does_not_depend_on_local_fixed_voice(runs):
+    from omni_tts_core.file_runs import input_identity
+    _, item = runs
+    settings = GenerationSettings(model_id="vieneu_v3_turbo", speaker_id="Minh Quân",
+                                  runtime_target="remote", remote_execution_kind="cpu_pool")
+    assert "fixed_voice" not in input_identity(item.source_path, settings)
+
+
 def test_dead_owner_recovers_local_run_and_source_change_blocks_it(runs):
     service, item = runs
     run_id = service.snapshots.capture(

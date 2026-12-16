@@ -6,10 +6,13 @@ set HF_HOME=%CD%\.hf_cache
 set HF_HUB_CACHE=%CD%\.hf_cache\hub
 set HF_HUB_DISABLE_SYMLINKS_WARNING=1
 
-call install_vieneu_v3_worker.bat
+set "WORKER=vieneu_v3_worker"
+if "%~1"=="3.8.7" set "WORKER=vieneu_v3_387_worker"
+call "install_%WORKER%.bat"
 if errorlevel 1 goto fail
 
-cd /d "%~dp0engines\vieneu_v3_worker"
+cd /d "%~dp0engines\%WORKER%"
+if errorlevel 1 goto fail
 set PY=.venv\Scripts\python.exe
 if not exist "%PY%" goto fail
 

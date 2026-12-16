@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections import deque
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -21,7 +22,7 @@ from omni_tts_core.engines.base import (
     TtsEngineResult,
 )
 from omni_tts_core.engines.batch_progress import report_ready_chunks as report_chunks
-from omni_tts_core.engines.subprocess_tools import run_worker_process
+from omni_tts_core.engines.subprocess_tools import run_worker_process, stop_worker_tree
 from omni_tts_core.model_registry import ModelSpec
 from omni_tts_core.paths import PROJECT_ROOT, project_path
 from omni_tts_core.progress import check_cancel
@@ -45,6 +46,7 @@ class VieneuSubprocessEngine(BaseTtsEngine):
         self.worker_script = self.worker_dir / "synthesize.py"
         self.encoder_script = self.worker_dir / "encode_reference.py"
         self._process: subprocess.Popen | None = None
+        self._stderr_tail = deque(maxlen=24)
         self._process_lock = threading.Lock()
         atexit.register(self.close)
 
@@ -190,11 +192,7 @@ class VieneuSubprocessEngine(BaseTtsEngine):
         self._process = None
         if process is None or process.poll() is not None:
             return
-        try:
-            process.terminate()
-            process.wait(timeout=5)
-        except Exception:
-            process.kill()
+        stop_worker_tree(process)
 
     def _uses_persistent_worker(self) -> bool:
         return str(self.spec.runtime.get("vieneu_mode") or "") == "v3turbo"
@@ -237,7 +235,7 @@ class VieneuSubprocessEngine(BaseTtsEngine):
                     if tick_callback is not None:
                         tick_callback()
                     if process.poll() is not None:
-                        stderr = process.stderr.read() if process.stderr is not None else ""
+                        stderr = "".join(self._stderr_tail)
                         self._process = None
                         raise GenerationError(
                             f"VieNeu v3 worker đã thoát: {_clean_worker_error(stderr)}"
@@ -246,7 +244,8 @@ class VieneuSubprocessEngine(BaseTtsEngine):
                 response = json.loads(line)
             except json.JSONDecodeError as exc:
                 self.close()
-                raise GenerationError(f"VieNeu v3 worker trả dữ liệu không hợp lệ: {line}") from exc
+                message = line or _clean_worker_error("".join(self._stderr_tail))
+                raise GenerationError(f"VieNeu v3 worker trả dữ liệu không hợp lệ: {message}") from exc
             if not response.get("ok"):
                 raise GenerationError(
                     f"VieNeu v3 không sinh được audio: "
@@ -269,6 +268,17 @@ class VieneuSubprocessEngine(BaseTtsEngine):
             bufsize=1,
             creationflags=creationflags,
         )
+        # Keep stderr flowing throughout long batches without retaining an
+        # unbounded log. A full Windows pipe would block the worker mid-book.
+        self._stderr_tail = tail = deque(maxlen=24)
+        stream = self._process.stderr
+
+        def drain():
+            if stream is not None:
+                for block in iter(lambda: stream.read(1024), ""):
+                    tail.append(block)
+
+        threading.Thread(target=drain, daemon=True).start()
         return self._process
 
     def _worker_runtime(self) -> "WorkerRuntime":
@@ -297,6 +307,22 @@ class VieneuSubprocessEngine(BaseTtsEngine):
         }
         payload.update(_runtime_payload(self.spec.runtime))
         payload.update(self._device_policy.payload_for(self.spec, request.runtime_target, mode=mode))
+        if self.spec.runtime.get("onnx_codec_repo"):
+            from omni_tts_core.storage_paths import hf_repo_cache_dirs
+
+            def snapshot(repo: str, revision: str) -> str:
+                for cache in hf_repo_cache_dirs(repo):
+                    path = cache / "snapshots" / revision
+                    if path.is_dir():
+                        return str(path)
+                raise EngineDependencyError(f"Thiếu bản {revision[:8]} của {repo}. Hãy tải model.")
+
+            spec = self.spec
+            payload["backbone_repo"] = snapshot(spec.hf_repo, spec.runtime["hf_revision"])
+            if payload.get("device") == "cpu":
+                payload["onnx_dir"] = str(Path(payload["backbone_repo"]) / "onnx_update")
+                payload["codec_dir"] = snapshot(spec.runtime["onnx_codec_repo"], spec.runtime["onnx_codec_revision"])
+                payload["backend"] = "onnx"
         use_request_codec_for_generation = True
         if (
             mode == "standard"
@@ -322,7 +348,11 @@ class VieneuSubprocessEngine(BaseTtsEngine):
             else:
                 payload["ref_audio"] = str(request.reference_audio_path.resolve())
         else:
-            voice_name = request.speaker_id if request.speaker_id in self.spec.voice_presets else None
+            voice_name = self.spec.runtime.get("voice_aliases", {}).get(request.speaker_id, request.speaker_id)
+            if voice_name not in self.spec.voice_presets:
+                if mode == "v3turbo" and voice_name:
+                    raise GenerationError(f"Không tìm thấy giọng {voice_name} trong {self.spec.display_name}.")
+                voice_name = None
             if voice_name:
                 payload["voice_name"] = voice_name
         if request.reference_text:

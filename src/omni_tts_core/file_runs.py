@@ -7,6 +7,7 @@ import json
 import os
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 from uuid import uuid4
@@ -35,9 +36,65 @@ def _timestamp(value):
         return 0
 
 
+@lru_cache(maxsize=1)
+def _voice_registry():
+    from omni_tts_core.model_registry import ModelRegistry
+
+    return ModelRegistry(extra_config_paths=())
+
+
+def _fixed_voice_identity(settings):
+    if (
+        settings.voice_source_mode != "fixed"
+        or settings.runtime_target == "remote"
+        or settings.remote_execution_kind
+        or not settings.speaker_id
+        or not settings.model_id.startswith(("zerotts_", "vieneu_v3_turbo"))
+    ):
+        return None
+    from omni_tts_core.worker_installation import worker_site_packages, worker_venv_path
+
+    spec = _voice_registry().get(settings.model_id)
+    voice = spec.runtime.get("voice_aliases", {}).get(settings.speaker_id, settings.speaker_id)
+    if voice not in spec.voice_presets:
+        raise OmniTtsError(f"Không tìm thấy giọng {voice} của {spec.display_name}.")
+    worker = spec.runtime["worker_name"]
+    if spec.provider == "zerotts":
+        name = "voice.bin" if worker == "zerotts_gguf_worker" else "voice.npz"
+        path = (spec.local_path / "null_voice_emb.npy" if voice == "__unconditioned__"
+                else spec.local_path / "voices" / voice / name)
+    else:
+        env = worker_venv_path(worker)
+        roots = [env / "Lib/site-packages", *env.glob("lib/python*/site-packages"),
+                 worker_site_packages(worker)]
+        candidates = [root / "vieneu/assets/voices_v3_turbo.json" for root in roots]
+        path = next((p for p in candidates if p.is_file()), candidates[0])
+    if not path.is_file():
+        return None  # A failed first install must remain recoverable.
+    return {
+        "model": spec.model_id, "voice": voice, "worker": worker,
+        "revision": spec.runtime.get("hf_revision"),
+        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+    }
+
+
+def _matches_inputs(saved, source, settings):
+    # Preserve the original comparison for attempts saved before voice hashes.
+    current = input_identity(source, settings)
+    if "fixed_voice" not in saved:
+        current.pop("fixed_voice", None)
+    if saved.get("fixed_voice") != current.get("fixed_voice"):
+        raise OmniTtsError(
+            "Thiếu hoặc sai phiên bản giọng đã lưu. Khôi phục đúng bộ giọng trước khi tiếp tục."
+        )
+    return saved == current
+
+
 def input_identity(source, settings):
     paths = [Path(source)]
     identity = {}
+    if voice := _fixed_voice_identity(settings):
+        identity["fixed_voice"] = voice
     if settings.reference_audio_path:
         paths.append(settings.reference_audio_path)
     if settings.voice_profile_id:
@@ -617,7 +674,7 @@ class FileRunService:
         if run_id.startswith("file-run-"):
             record = self.snapshots.get(run_id)
             saved = json.loads(record["input_identity_json"])
-            if not saved or saved != input_identity(run.source_path, run.settings):
+            if not saved or not _matches_inputs(saved, run.source_path, run.settings):
                 raise OmniTtsError(
                     "Nguồn, mẫu giọng hoặc preset đã thay đổi. Tạo lượt mới để dùng nội dung mới."
                 )
@@ -632,8 +689,8 @@ class FileRunService:
                     original = GenerationSettings.from_snapshot(
                         json.loads(record["settings_json"])
                     )
-                    if saved and saved != input_identity(
-                        Path(task["source_path"]), original
+                    if saved and not _matches_inputs(
+                        saved, Path(task["source_path"]), original
                     ):
                         raise OmniTtsError(
                             "Nguồn, mẫu giọng hoặc preset đã thay đổi. Tạo lượt mới để dùng nội dung mới."

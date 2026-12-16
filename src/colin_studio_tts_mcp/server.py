@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from omni_tts_core.fixed_voices import matches_voice
+
 import hashlib
 import logging
 import sys
@@ -103,13 +105,15 @@ def get_generation_contract(model_id: str) -> dict[str, Any]:
     service = runtime.controller.service
     descriptor = service.generation_form_descriptor(model_id)
     policy = runtime.controller.control_policy(model_id)
+    samples = service.fixed_voice_info(model_id)
     return {
         "model_id": model_id,
         "provider": service.model_provider(model_id),
         "capabilities": service.model_capabilities(model_id).model_dump(mode="json"),
         "form": descriptor.model_dump(mode="json"),
         "fixed_voices": [
-            {"label": label, "voice_id": voice_id}
+            {"label": label, "voice_id": voice_id,
+             **(samples[voice_id].metadata() if voice_id in samples else {})}
             for label, voice_id in service.list_voice_presets(
                 model_id, include_none=False
             )
@@ -184,13 +188,16 @@ def list_voices(
 ) -> dict[str, Any]:
     """Liệt kê giọng cố định, profile clone và voice design dùng được."""
     service = runtime.controller.service
+    samples = service.fixed_voice_info(model_id)
     fixed = [
-        {"voice_id": voice_id, "name": label, "mode": "fixed"}
+        {"voice_id": voice_id, "name": label, "mode": "fixed",
+         **(samples[voice_id].metadata() if voice_id in samples else {})}
         for label, voice_id in service.list_voice_presets(
             model_id, include_none=False
         )
         if voice_id
-        if not query or query.casefold() in f"{label} {voice_id}".casefold()
+        if matches_voice(f"{label} {voice_id}", query, samples.get(voice_id))
+        if not tag or not samples or (voice_id in samples and matches_voice("", tag, samples[voice_id]))
     ]
     library = [
         {

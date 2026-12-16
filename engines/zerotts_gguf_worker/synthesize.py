@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 UNCONDITIONED_VOICE_ID = "__unconditioned__"
@@ -244,22 +245,25 @@ def _synthesize(payload: dict) -> None:
         segments = _prepare_segments(str(chunk.get("text") or ""), language, options)
         if not segments:
             raise ValueError("Đoạn ZeroTTS không có nội dung hợp lệ.")
-        parts = []
-        for index, segment in enumerate(segments):
-            ids = tokenizer(segment).astype(np.int32).reshape(-1).tolist()
-            segment_seed = int(random_source.integers(0, 2**32, dtype=np.uint32))
-            frames = generator.generate(
-                ids=ids, voice_path=voice, seed=segment_seed, options=options
-            )
-            audio = _decode_frames(codec, frames, options)
-            if not audio.size:
-                raise ValueError("ZeroTTS GGUF trả về audio rỗng.")
-            parts.append(audio)
-            if index < len(segments) - 1 and gap_seconds > 0:
-                parts.append(np.zeros(int(SAMPLE_RATE * gap_seconds), dtype=np.float32))
         output = Path(chunk["output_path"])
         output.parent.mkdir(parents=True, exist_ok=True)
-        sf.write(str(output), np.concatenate(parts), SAMPLE_RATE, subtype="PCM_16")
+        with tempfile.TemporaryDirectory(dir=output.parent, prefix=".zero-") as scratch:
+            staged = Path(scratch) / "audio.wav"
+            with sf.SoundFile(str(staged), mode="w", samplerate=SAMPLE_RATE,
+                              channels=1, subtype="PCM_16") as wav:
+                for index, segment in enumerate(segments):
+                    ids = tokenizer(segment).astype(np.int32).reshape(-1).tolist()
+                    segment_seed = int(random_source.integers(0, 2**32, dtype=np.uint32))
+                    frames = generator.generate(
+                        ids=ids, voice_path=voice, seed=segment_seed, options=options
+                    )
+                    audio = _decode_frames(codec, frames, options)
+                    if not audio.size or not np.isfinite(audio).all():
+                        raise ValueError("ZeroTTS GGUF trả về audio rỗng hoặc không hợp lệ.")
+                    wav.write(audio)
+                    if index < len(segments) - 1 and gap_seconds > 0:
+                        wav.write(np.zeros(int(SAMPLE_RATE * gap_seconds), dtype=np.float32))
+            staged.replace(output)
 
 
 def _serve() -> None:

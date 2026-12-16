@@ -223,7 +223,7 @@ class McpProtocolTests(unittest.IsolatedAsyncioTestCase):
             zero_models = await client.call_tool(
                 "list_models", {"provider_id": "zerotts"}
             )
-            self.assertEqual(zero_models.structured_content["count"], 4)
+            self.assertEqual(zero_models.structured_content["count"], 5)
             self.assertEqual(
                 {
                     item["model_id"]
@@ -231,11 +231,25 @@ class McpProtocolTests(unittest.IsolatedAsyncioTestCase):
                 },
                 {
                     "zerotts_202m_official",
+                    "zerotts_202m_onnx_int8",
                     "zerotts_202m_gguf_f32",
                     "zerotts_202m_gguf_q8_0",
                     "zerotts_202m_gguf_q4_0",
                 },
             )
+            int8_contract = await client.call_tool(
+                "get_generation_contract", {"model_id": "zerotts_202m_onnx_int8"}
+            )
+            self.assertEqual(len(int8_contract.structured_content["provider_settings"]), 22)
+            self.assertEqual(int8_contract.structured_content["form"]["default_fixed_voice_id"], "maichi")
+            samples = await client.call_tool(
+                "list_voices", {"model_id": "zerotts_202m_onnx_int8", "query": "nu ke chuyen"}
+            )
+            self.assertEqual(
+                {v["voice_id"] for v in samples.structured_content["voices"]},
+                {"maichi", "kimoanh", "maichi_20260915"},
+            )
+            self.assertTrue(all("preview_available" in v for v in samples.structured_content["voices"]))
             gguf_contract = await client.call_tool(
                 "get_generation_contract",
                 {"model_id": "zerotts_202m_gguf_q8_0"},

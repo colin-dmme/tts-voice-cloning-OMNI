@@ -7,6 +7,7 @@ its logic is unit-testable.
 
 from __future__ import annotations
 
+from copy import deepcopy
 from pathlib import Path
 import json
 from dataclasses import replace
@@ -295,6 +296,8 @@ class QueueController(QObject):
 
     def _start_tasks(self, tasks, settings, *, resumed_from=""):
         from colin_colab_remote.client import should_manage
+        # A voice audition or a preset edit must not change any pending file.
+        settings = deepcopy(settings)
         request_key = "file-queue-" + uuid4().hex if should_manage(settings) else None
         self._active_run_ids = {}
         try:

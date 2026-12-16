@@ -1,11 +1,22 @@
-# Colin TTS Local v0.6.9
+# Colin TTS Local v0.7.0
 
 App TTS local ưu tiên tiếng Việt, có lõi tách khỏi giao diện để sau này đổi Gradio sang CustomTkinter, PyQt6 hoặc giao diện khác mà không phải viết lại logic model.
 
+Phiên bản **0.7.0** thêm nghe mẫu, lọc giọng ZeroTTS và hai lựa chọn chạy cục bộ.
+Với truyện đang làm, mở lại **Lượt đã lưu** và giữ nguyên mô hình, giọng cùng
+thiết lập của lượt trước. Bốn bản ZeroTTS cũ và VieNeu v3 Turbo 3.6.4 vẫn có sẵn.
+Trong Studio, chọn một giọng ZeroTTS để nghe bằng nút **Nghe giọng mẫu** hoặc
+nhấp đúp. Chỉ bấm **Dùng giọng này** khi muốn đổi lựa chọn của lượt tiếp theo.
+Xem [kết quả thử và cách chọn phiên bản](plans/2026-12-16-zerotts-va-vieneu/ket-qua.md).
+
+**Dùng qua MCP** · Gọi `health()` để kiểm tra phiên bản. Với truyện đang làm,
+giữ nguyên `model_id` và `voice.voice_id` của lượt trước. Xem
+[bảng mã giọng và ví dụ MCP 0.7.0](docs/mcp-server.md#chon-giong-070).
+
 Phiên bản **0.6.9** sửa giao diện Qt bị **Not Responding** khi đọc sách có lịch sử
 trên Google Drive/ổ mạng: tra cứu lượt cũ chạy nền, chỉ lọc lịch sử đúng file và
-gộp các lần cập nhật tiến độ. Thanh tiêu đề và góc trên luôn hiện **v0.6.9**
-để nhận biết phiên bản cửa sổ đã nạp. Mở lại ứng dụng sau khi cập nhật.
+gộp các lần cập nhật tiến độ. Thanh tiêu đề và góc trên hiển thị phiên bản đã nạp.
+Mở lại ứng dụng sau khi cập nhật.
 
 Phiên bản **0.6.8** thêm **Đổi máy CPU…** ngay cạnh Tiếp tục trong Hàng đợi file.
 Cho phép thêm/bớt máy, chỉnh số máy đồng thời hoặc chọn **Chỉ CPU máy này** cho
@@ -150,13 +161,25 @@ Xem [hướng dẫn EPUB và nhạc](docs/epub-audiobooks.md) cùng
 
 ## MCP server
 
-MCP server nằm tại `src/colin_studio_tts_mcp/` và chỉ là lớp adapter:
-model contract, voice library, license, GPU safety, sinh audio và SRT vẫn do
-`omni_tts_core` xử lý. Chạy thủ công bằng:
+MCP chạy tại máy qua stdio, dùng chung thư viện giọng, mô hình, kiểm tra GPU
+và bộ xuất phụ đề với ứng dụng. Trên Windows đã cài MCP, cấu hình trình khách
+chạy `.venv\Scripts\colin-studio-tts-mcp.exe` trong thư mục dự án.
+Có thể khởi động từ thư mục gốc bằng lệnh sau.
 
 ```powershell
-uv run --extra mcp colin-studio-tts-mcp
+uv run --inexact --extra mcp colin-studio-tts-mcp
 ```
+
+1. Gọi `health()` và kiểm tra cả `version` lẫn `installed_distribution_version`.
+   Nếu phiên cũ còn chạy, đợi tác vụ hiện tại xong rồi kết nối lại phiên đó.
+2. Gọi `list_models(provider_id="zerotts", installed_only=true)`. Lấy
+   `get_generation_contract` cho đúng mã mô hình trước khi tạo giọng.
+3. Tìm giọng bằng `list_voices(model_id="zerotts_202m_onnx_int8", query="nữ kể chuyện")`.
+   Khi `preview_available` là `true`, có thể phát tệp `preview_path` tại máy.
+   Tra cứu mẫu không tạo tác vụ đọc.
+4. Gọi `start_text_generation` hoặc `start_file_generation` và theo dõi
+   `job_id` qua `get_job`. Để tiếp tục tệp cũ, tra `list_file_runs`, xem
+   `get_file_run` rồi gọi `resume_file_run` cho lượt đủ điều kiện.
 
 Server dùng stdio nên không được ghi log thường ra stdout. Xem hợp đồng tool,
 cấu hình Desktop Coworker, job nền, hủy/thử lại và chính sách đường dẫn tại
@@ -226,7 +249,10 @@ Bản UI và quản lý model chạy với nhóm thư viện nhẹ. Khi muốn d
 - `Cài worker/môi trường`: cài worker riêng hoặc thư viện TTS chính.
 - `Cài GPU/CUDA`: cài bộ tăng tốc CUDA phù hợp với provider/model.
 
-Các file `install_*.bat` vẫn tồn tại để core chạy đúng tác vụ trên Windows, nhưng không cần bấm trực tiếp khi dùng app. VieNeu, Qwen, Valtec, F5-TTS, Chatterbox, Kokoro ONNX, Supertonic 3 và ZeroTTS chạy trong worker riêng dưới `engines/`, tách khỏi môi trường chính để tránh xung đột dependency với OmniVoice. Riêng VieNeu được tách rõ: `vieneu_v3_worker` cho v3.6.4 và `vieneu_worker` cho VieNeu v2/GGUF cũ; hai môi trường không dùng chung package.
+Ứng dụng gọi các tệp `install_*.bat` khi cần trên Windows. Các bộ máy TTS
+chạy trong môi trường riêng dưới `engines/`. VieNeu có ba môi trường độc lập
+gồm `vieneu_v3_387_worker` cho 3.8.7, `vieneu_v3_worker` cho 3.6.4 và
+`vieneu_worker` cho VieNeu v2/GGUF cũ.
 
 Ba provider ONNX độc lập được ghi rõ xuất xứ trong tên catalog:
 
@@ -234,9 +260,11 @@ Ba provider ONNX độc lập được ghi rõ xuất xứ trong tên catalog:
   của `onnx-community`, hỗ trợ 8 ngôn ngữ nhưng **không có tiếng Việt**.
 - `Supertonic 3 · ONNX Official · 31 ngôn ngữ`: model chính thức của Supertone,
   có tiếng Việt, 10 voice style `F1–F5/M1–M5`, chạy CPU 44,1 kHz.
-- ZeroTTS có bốn lựa chọn để A/B trên CPU: ONNX, GGUF F32, GGUF Q8_0 và GGUF
-  Q4_0. Cả bốn dùng cùng model 202M, ưu tiên tiếng Việt, hỗ trợ code-switch
-  tiếng Anh, decoder 48 kHz và tám voice latent dựng sẵn.
+- ZeroTTS 202M có năm lựa chọn trên CPU gồm ONNX FP32, ONNX INT8 thử nghiệm,
+  GGUF F32, GGUF Q8_0 và GGUF Q4_0. Cả năm dùng tám giọng gốc và bộ giải mã
+  48 kHz. Riêng INT8 có thêm **Mai Chi (09/2026)** với mã riêng. Mặc định
+  vẫn là Mai Chi gốc. Mẫu đi kèm minh họa giọng, hãy thử đọc đoạn truyện
+  ngắn bằng đúng mô hình trước khi chọn cho cả bộ.
 
 Thông số riêng của ba provider được khai báo trong Core và giao diện tự dựng:
 Kokoro có cắt im lặng/ngữ điệu liên tục; Supertonic có mức chất lượng 5–12.
@@ -255,6 +283,12 @@ VieNeu v3.6.4 mặc định chạy **CPU ONNX FP32** bằng
 `install_vieneu_v3_worker_cuda.bat` khi cần **GPU PyTorch** cho văn bản dài hoặc
 batch lớn. Màn hình sẽ ghi rõ `VieNeu v3`/`VieNeu v2` và backend thực tế để tránh
 chọn nhầm runtime.
+
+VieNeu v3 Turbo **3.8.7** có bộ cài riêng `install_vieneu_v3_387_worker.bat`
+và 25 giọng. Mặc định dùng Hải Đăng trên CPU ONNX FP32. Một số giọng cùng tên
+có dữ liệu mới, nên giữ bản 3.6.4 cho dự án đã chọn bản đó. Khi chọn 3.8.7,
+các tên Minh Quân, Mạnh Dũng và Anh Khôi lần lượt trỏ tới Hải Đăng, Quốc Tuấn
+và Thiện Minh. Hai lựa chọn mới chỉ chạy ở máy này.
 
 ### Higgs TTS 3 trên GPU từ xa
 

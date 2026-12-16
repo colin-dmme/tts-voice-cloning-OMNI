@@ -557,6 +557,9 @@ class GenerationTabsMixin:
         speaker_combo.pack(fill="x", pady=(4, 8))
         speaker_combo.bind("<<ComboboxSelected>>", lambda _event: self.on_voice_preset_changed())
         self.speaker_combos.append(speaker_combo)
+        self.sample_buttons.append(ttk.Button(
+            fixed_frame, text="Tìm và nghe thử giọng…", command=self.browse_fixed_samples,
+        ))
         self.fixed_voice_frames.append(fixed_frame)
         self.fixed_voice_labels.append(fixed_label)
         attach_tooltip(fixed_label, tooltip("voice_fixed"))

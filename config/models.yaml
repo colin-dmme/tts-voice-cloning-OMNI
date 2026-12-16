@@ -236,6 +236,117 @@ tts_models:
       recommend_for: "Narration chất lượng cao, podcast nhiều chunk, A/B với Piper CPU"
       install_note: "Cài worker VieNeu v3 độc lập; CPU không cần PyTorch, GPU là tùy chọn cho batch dài."
 
+  vieneu_v3_turbo_387:
+    display_name: "VieNeu v3 Turbo 3.8.7 · 25 giọng · 48 kHz"
+    provider: "vieneu"
+    model_type: "tts"
+    local_path: "engines/vieneu_v3_387_worker/.venv"
+    hf_repo: "pnnbao-ump/VieNeu-TTS-v3-Turbo"
+    language_priority: "vi-code-switch-en"
+    voice_input:
+      modes: ["fixed", "profile"]
+      default_mode: "fixed"
+      fixed_label: "25 giọng VieNeu 3.8.7"
+      fixed_tooltip: "Bộ giọng mới. Với truyện đã đọc bằng 3.6.4, tiếp tục chọn đúng bản 3.6.4."
+      profile_label: "Clone từ Profile (3-5 giây)"
+      profile_tooltip: "Chỉ đọc mẫu khi chọn Profile."
+    capabilities:
+      supported_languages: ["auto", "vi", "en"]
+      supports_voice_profile: true
+      supports_voice_presets: true
+      supports_reference_text: false
+      supports_speed: false
+      supports_pitch_shift: false
+      supports_emotion: false
+    runtime:
+      worker_name: "vieneu_v3_387_worker"
+      worker_label: "VieNeu v3.8.7"
+      base_installer_windows: "install_vieneu_v3_387_worker.bat"
+      gpu_installer_windows: "install_vieneu_v3_387_worker_cuda.bat"
+      vieneu_mode: "v3turbo"
+      backbone_repo: "pnnbao-ump/VieNeu-TTS-v3-Turbo"
+      hf_revision: "8b7e9cffb4b41918cb638b9f62f0a751184d14a6"
+      onnx_codec_repo: "OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX"
+      onnx_codec_revision: "ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae"
+      moss_tokenizer: "OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano"
+      backend: "auto"
+      device: "cpu"
+      prefer_cpu_auto: true
+      precision: "fp32"
+      model_subfolder: "update"
+      threads: 8
+      max_batch_size: 16
+      temperature: 0.8
+      top_k: 25
+      repetition_window: 64
+      denoise_reference: true
+      voice_aliases:
+        "Mạnh Dũng": "Quốc Tuấn"
+        "Minh Quân": "Hải Đăng"
+        "Minh Quân Pro": "Hải Đăng"
+        "Anh Khôi": "Thiện Minh"
+      download_allow_patterns:
+        - "update/*"
+        - "onnx_update/config.json"
+        - "onnx_update/tokenizer.json"
+        - "onnx_update/vieneu_acoustic_cached.onnx"
+        - "onnx_update/vieneu_backbone_shared.data"
+        - "onnx_update/vieneu_decode_step.onnx"
+        - "onnx_update/vieneu_prefill.onnx"
+        - "onnx_update/vieneu_v3_heads.npz"
+        - "config.json"
+        - "tokenizer.json"
+        - "tokenizer_config.json"
+        - "special_tokens_map.json"
+        - "denoiser.onnx"
+        - "speaker_encoder.onnx"
+    default_voice_preset: "Hải Đăng"
+    voice_presets:
+      "Hải Đăng": "Hải Đăng · Nam · Bắc · Tự nhiên"
+      "Thiền Tâm Đức": "Thiền Tâm Đức · Nam · Bắc · Kể chuyện"
+      "Adam bựa": "Adam bựa · Nam · Bắc · Tự nhiên"
+      "Thiện Minh": "Thiện Minh · Nam · Bắc · Kể chuyện"
+      "Quốc Tuấn": "Quốc Tuấn · Nam · Bắc · Tự nhiên"
+      "Minh Đức": "Minh Đức · Nam · Bắc · Tin tức"
+      "Phạm Tuyên": "Phạm Tuyên · Nam · Bắc · Tự nhiên"
+      "Thái Sơn": "Thái Sơn · Nam · Nam · Kể chuyện"
+      "Xuân Vĩnh": "Xuân Vĩnh · Nam · Bắc · Tự nhiên"
+      "Thanh Bình": "Thanh Bình · Nam · Bắc · Kể chuyện"
+      "Trúc Ly": "Trúc Ly · Nữ · Bắc · Tự nhiên"
+      "Ngọc Linh": "Ngọc Linh · Nữ · Bắc · Kể chuyện"
+      "Đoan Trang": "Đoan Trang · Nữ · Bắc · Tự nhiên"
+      "Mai Anh": "Mai Anh · Nữ · Bắc · Tin tức"
+      "Thục Đoan": "Thục Đoan · Nữ · Nam · Kể chuyện"
+      "Minh Triết": "Minh Triết · Nam · Nam · Tin tức"
+      "Thùy Dung": "Thùy Dung · Nữ · Nam · Tin tức"
+      "Quang Sơn": "Quang Sơn · Nam · Trung · Tự nhiên"
+      "Ngọc Trân": "Ngọc Trân · Nữ · Trung · Tự nhiên"
+      "Mỹ Duyên": "Mỹ Duyên · Nữ · Nam · Đọc truyện"
+      "Quỳnh Anh": "Quỳnh Anh · Nữ · Bắc · Đọc truyện"
+      "Đức Trí": "Đức Trí · Nam · Nam · Đọc truyện"
+      "Kim Thanh": "Kim Thanh · Nữ · Nam · Đọc truyện"
+      "Ngọc Huyền": "Ngọc Huyền · Nữ · Bắc · Tự nhiên"
+      "Adam": "Adam · Nam · Nam · Tự nhiên"
+    notes: "Bộ giọng 3.8.7 riêng trên máy. Truyện đang dùng 3.6.4 tiếp tục giữ đúng worker và giọng cũ."
+    ref_audio_hints:
+      min_seconds: 3.0
+      max_seconds: 8.0
+      optimal_min_seconds: 3.0
+      optimal_max_seconds: 5.0
+      needs_transcript: false
+    catalog_info:
+      category: "official-cpu"
+      origin: "official"
+      family: "VieNeu"
+      variant: "v3 Turbo 3.8.7 · 48 kHz"
+      variant_badge: "3.8.7 · 25 giọng"
+      source_repo: "pnnbao-ump/VieNeu-TTS-v3-Turbo"
+      risk: "test"
+      description: "25 giọng, có thêm Thiền Tâm Đức và Adam bựa. Dùng thử trên dự án mới."
+      highlight: "CPU ONNX FP32 · 48 kHz · Profile"
+      recommend_for: "Truyện mới hoặc thử giọng trước khi đổi phiên bản"
+      install_note: "Cài worker 3.8.7 riêng, giữ nguyên bản 3.6.4."
+
   omnivoice_vietnamese:
     display_name: "OmniVoice Vietnamese (splendor1811)"
     provider: "omnivoice"
@@ -1778,6 +1889,69 @@ tts_models:
       vram_mb: 0
       recommend_for: "A/B tiếng Việt và tiếng Anh xen kẽ trên CPU; máy i9-10900 thử nghiệm chưa đạt realtime nên cần đo trước khi chạy batch dài"
       install_note: "Cài ZeroTTS worker 0.1.2 rồi tải snapshot model chính thức đã ghim revision."
+
+  zerotts_202m_onnx_int8:
+    display_name: "ZeroTTS 202M ONNX INT8 · 48 kHz CPU (thử nghiệm)"
+    provider: "zerotts"
+    model_type: "tts"
+    local_path: "models/zerotts/zeroweight-ai/ZeroTTS-INT8"
+    hf_repo: "cuongyd196/ZeroTTS-int8"
+    language_priority: "vi-en"
+    voice_input:
+      <<: *zerotts_voice_input
+      fixed_label: "8 giọng ZeroTTS và Mai Chi phiên bản mới"
+      fixed_tooltip: "Mai Chi gốc được giữ cho truyện cũ. Chọn Mai Chi (09/2026) để thử phiên bản mới."
+    capabilities: *zerotts_capabilities
+    default_voice_preset: "maichi"
+    voice_presets:
+      <<: *zerotts_voice_presets
+      maichi_20260915: "Mai Chi (09/2026) - nữ, kể chuyện, bản mới"
+    runtime:
+      worker_name: "zerotts_worker"
+      worker_label: "ZeroTTS 0.1.2 ONNX INT8"
+      separate_sentences: true
+      cpu_only: true
+      cpu_backend_label: "CPU ONNX INT8 tại máy"
+      hf_revision: "6859efd3f14ad759bb1048b9fb5f9c4fea70b113"
+      model_file: "onnx/prefix_step.onnx"
+      config_file: "config.json"
+      required_files:
+        - "tokenizer.json"
+        - "null_voice_emb.npy"
+        - "silence_frame.npy"
+        - "onnx/text_encoder.onnx"
+        - "onnx/local_frame_decode.onnx"
+        - "onnx/codec/codec_browser_onnx_meta.json"
+        - "onnx/codec/moss_audio_tokenizer_decode_full.onnx"
+        - "onnx/codec/moss_audio_tokenizer_decode_shared.data"
+        - "onnx/codec/moss_audio_tokenizer_decode_step.onnx"
+        - "voices/index.json"
+        - "voices/maichi/voice.npz"
+        - "voices/maichi_20260915/voice.npz"
+        - "voices/maichi_20260915/preview.wav"
+        - "voices/baotrang/voice.npz"
+        - "voices/kimoanh/voice.npz"
+        - "voices/hamy/voice.npz"
+        - "voices/giahuy/voice.npz"
+        - "voices/huuduc/voice.npz"
+        - "voices/quangminh/voice.npz"
+        - "voices/tiendat/voice.npz"
+    notes: "Bản nén ONNX INT8 dùng tại máy. Tám giọng gốc và Mai Chi phiên bản 09/2026. Nghe thử trước khi dùng cho truyện dài."
+    catalog_info:
+      category: "community-cpu"
+      origin: "community"
+      family: "ZeroTTS"
+      variant: "202M ONNX INT8 48 kHz"
+      variant_badge: "INT8 thử nghiệm"
+      source_repo: "cuongyd196/ZeroTTS-int8"
+      risk: "test"
+      description: "Nén ba mạng ONNX, giữ bộ giải mã MOSS và các giọng cũ."
+      highlight: "CPU · 48 kHz · hai phiên bản Mai Chi"
+      quality_score: 4
+      speed_score: 4
+      vram_mb: 0
+      recommend_for: "Nghe so sánh với FP32 và Q8_0 trước khi đọc cả chương"
+      install_note: "Cài gói INT8 riêng. Không cần cài VieNeu."
 
   zerotts_202m_gguf_f32:
     display_name: "ZeroTTS 202M GGUF F32 - 48 kHz CPU"

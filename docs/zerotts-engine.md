@@ -1,4 +1,22 @@
-# ZeroTTS 202M Official
+# ZeroTTS 202M trong Colin
+
+## Bản ONNX INT8 thử nghiệm từ Colin 0.7.0
+
+Chọn `zerotts_202m_onnx_int8` để dùng INT8 cục bộ. Mô hình có thư mục riêng,
+dùng lại worker ONNX 0.1.2 và 22 tham số. Bộ cài kiểm tra
+[danh sách SHA-256](../config/zerotts_int8.json), ưu tiên sử dụng tệp gốc
+đã xác minh và [nén cục bộ](../scripts/quantize_zerotts.py) nếu có sẵn công cụ.
+Nếu thiếu tệp, bộ cài tải đúng phiên bản được ghim. Chỉ công bố thư mục khi
+đã tạo được WAV mono 48 kHz. Thư mục đã có dữ liệu sẽ được giữ nguyên.
+
+Mã `maichi` luôn chỉ giọng gốc. Bản tháng 9 có mã `maichi_20260915`.
+Chọn mẫu từ đúng thư mục mô hình, kể cả khi các bản có cùng mã giọng.
+Mục `__unconditioned__` không có mẫu cố định. MCP trả về `preview_available`,
+`preview_path`, `gender` và `tags` cho những giọng có tên của ZeroTTS.
+Đọc [báo cáo thử nghiệm](../plans/2026-12-16-zerotts-va-vieneu/ket-qua.md)
+trước khi áp dụng cho truyện dài.
+
+## Mốc tích hợp bản chính thức
 
 Tài liệu này ghi lại kết quả nghiên cứu source ZeroTTS và hợp đồng tích hợp
 thực tế trong Colin TTS Studio. Mốc source được kiểm tra là package
@@ -220,8 +238,9 @@ Ngày 2026-09-13, ba snapshot GGUF đã được tải và chạy WAV thật tr�
 Đây là smoke test một câu với tám thread, gồm nạp model, sinh frame và decode
 codec. Nó xác nhận đường chạy nhưng chưa phải benchmark lặp có warm cache.
 Ngoài worker trực tiếp, một job Core với Q8_0 và một job MCP nền với Q4_0 đều
-hoàn tất thành công. MCP `list_models(provider_id="zerotts")` trả bốn model;
-bản ONNX có 22 setting, mỗi bản GGUF có 20 setting và không có CFG hoặc warmup.
+hoàn tất thành công. Từ Colin 0.7.0, MCP `list_models(provider_id="zerotts")`
+trả năm mô hình. Mỗi bản ONNX có 22 tham số. Mỗi bản GGUF có 20 tham số
+và không hỗ trợ CFG hoặc warmup.
 
 ## Cài và sử dụng
 
@@ -229,7 +248,7 @@ Trong trang Quản lý model, chọn provider `ZeroTTS`, sau đó:
 
 1. Bấm `Cài worker/môi trường`.
 2. Bấm `Tải model`.
-3. Chọn ONNX, GGUF F32, GGUF Q8_0 hoặc GGUF Q4_0 trong Studio.
+3. Chọn ONNX FP32, ONNX INT8 thử nghiệm, GGUF F32, GGUF Q8_0 hoặc GGUF Q4_0 trong Studio.
 4. Chọn voice pack và chỉnh section `Tinh chỉnh riêng` nếu cần.
 
 Cài worker thủ công trên Windows:

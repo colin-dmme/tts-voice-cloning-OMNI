@@ -169,12 +169,17 @@ function Copy-Config {
     New-Item -ItemType Directory -Force -Path $target | Out-Null
     Copy-Item -LiteralPath (Join-Path $ProjectRoot "config\app.yaml") -Destination $target -Force
     Copy-Item -LiteralPath (Join-Path $ProjectRoot "config\models.yaml") -Destination $target -Force
+    Copy-Item -LiteralPath (Join-Path $ProjectRoot "config\zerotts_int8.json") -Destination $target -Force
     Copy-Item -LiteralPath (Join-Path $ProjectRoot "config\license_public_key.pem") -Destination $target -Force
 }
 
 function Copy-PortableTools {
     $tools = @(
         "Fix-RTX50-CUDA.bat",
+        "install_vieneu_v3_worker.bat",
+        "install_vieneu_v3_worker_cuda.bat",
+        "install_vieneu_v3_387_worker.bat",
+        "install_vieneu_v3_387_worker_cuda.bat",
         "install_zerotts_worker.bat",
         "install_zerotts_gguf_worker.bat"
     )
@@ -338,6 +343,9 @@ function Copy-WorkerCaches {
         "models--pnnbao-ump--VieNeu-TTS-0.3B-q4-gguf",
         "models--pnnbao-ump--VieNeu-TTS-0.3B-q8-gguf",
         "models--pnnbao-ump--VieNeu-TTS-v2",
+        "models--pnnbao-ump--VieNeu-TTS-v3-Turbo",
+        "models--OpenMOSS-Team--MOSS-Audio-Tokenizer-Nano",
+        "models--OpenMOSS-Team--MOSS-Audio-Tokenizer-Nano-ONNX",
         "models--pnnbao-ump--VieNeu-TTS-v2-Turbo-GGUF"
     )
     foreach ($repo in $workerRepos) {
@@ -364,6 +372,8 @@ Copy-Config
 Copy-PortableTools
 Copy-MainRuntime
 Build-Worker -Name "vieneu_worker"
+Build-Worker -Name "vieneu_v3_worker"
+Build-Worker -Name "vieneu_v3_387_worker"
 Build-Worker -Name "qwen_worker"
 Build-Worker -Name "valtec_worker"
 Build-Worker -Name "zerotts_worker"

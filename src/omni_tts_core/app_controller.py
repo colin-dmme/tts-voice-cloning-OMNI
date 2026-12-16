@@ -648,6 +648,12 @@ class AppController:
             empty_message="Chưa chọn file audio để nghe.",
         )
 
+    def play_fixed_voice_sample(self, model_id: str, voice_id: str) -> Path:
+        from omni_tts_core.fixed_voices import preview_path
+
+        path = preview_path(self.service.registry.get(model_id), voice_id)
+        return self.media_player.play_first_available([path])
+
     def play_voice_profile_sample(
         self, profile_id: str, sample_id: str | None = None
     ) -> Path:

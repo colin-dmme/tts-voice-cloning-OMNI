@@ -16,6 +16,7 @@ from threading import Event
 import soundfile as sf
 from filelock import FileLock, Timeout
 
+from omni_tts_core import vieneu_rust
 from omni_tts_core.progress import ProgressEvent, check_cancel, emit_progress
 from omni_tts_core.subtitles.srt_builder import write_srt
 from omni_tts_core.subtitles.syllable_export import (
@@ -324,6 +325,11 @@ def generate_epub(
     destination.mkdir(parents=True, exist_ok=True)
     job_id, job_dir = service.job_store.create_job_dir()
     payload = request.model_dump(mode="json")
+    if request.model_id == vieneu_rust.MODEL_ID:
+        # A cached chapter must be tied to the same native bundle and sampling plan.
+        payload["rust_identity"] = vieneu_rust.voice_identity(
+            service.registry.get(request.model_id), request.speaker_id, request
+        )
     if request.srt_granularity == "segment":
         # Preserve pre-feature chapter cache signatures for the default mode.
         payload.pop("srt_granularity", None)

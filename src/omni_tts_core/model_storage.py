@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 
 from huggingface_hub import snapshot_download
 
+from omni_tts_core import vieneu_rust
 from omni_tts_core.model_registry import ModelRegistry, ModelSpec
 from omni_tts_core.provider_registry import provider_descriptor
 from omni_tts_core.storage_paths import (
@@ -61,7 +62,11 @@ class ModelStorage:
         if worker_name:
             worker_installed = is_worker_installed(worker_name)
             worker_path = worker_install_path(worker_name)
-        if _uses_hf_cache(spec):
+        if spec.model_id == vieneu_rust.MODEL_ID:
+            hf_cached = vieneu_rust.model_ready()
+            # A worker-only install can happen outside this storage instance.
+            worker_size_mb, size_mb = self.size_mb(local_path), 0.0
+        elif _uses_hf_cache(spec):
             hf_cached = self._is_hf_fully_cached(spec)
 
         return ModelStatus(
@@ -77,7 +82,7 @@ class ModelStorage:
             size_mb=size_mb,
             cache_size_mb=cache_size_mb,
             worker_size_mb=worker_size_mb,
-            total_size_mb=round(size_mb + cache_size_mb, 2),
+            total_size_mb=round(size_mb + worker_size_mb + cache_size_mb, 2),
             notes=spec.notes,
             usage=_usage_for(spec),
             category=str(spec.catalog_info.get("category") or ""),
@@ -97,6 +102,8 @@ class ModelStorage:
         )
 
     def is_installed(self, spec: ModelSpec) -> bool:
+        if spec.model_id == vieneu_rust.MODEL_ID:
+            return vieneu_rust.runtime_ready() and vieneu_rust.model_ready()
         if _uses_remote_endpoint(spec):
             # There is intentionally no local payload. Endpoint reachability is
             # checked from the Studio with the current, user-supplied URL.
@@ -137,6 +144,10 @@ class ModelStorage:
 
     def download(self, model_id: str) -> ModelStatus:
         spec = self.registry.get(model_id)
+        if model_id == vieneu_rust.MODEL_ID:
+            vieneu_rust.install(spec)
+            self._size_cache.clear()
+            return self.status_for(spec)
         if spec.model_id == "zerotts_202m_onnx_int8":
             from omni_tts_core.zerotts_int8 import install_int8
 
@@ -255,6 +266,19 @@ class ModelStorage:
 
     def remove(self, model_id: str) -> ModelStatus:
         spec = self.registry.get(model_id)
+        if model_id == vieneu_rust.MODEL_ID:
+            # Only the Q8 snapshot entry belongs to this model. Leave shared
+            # blobs and every other revision (including 3.6.4 and 3.8.7) intact.
+            path = vieneu_rust.model_file()
+            if path.exists() or path.is_symlink():
+                if not path.parent.resolve().is_relative_to(hf_cache_root().resolve()):
+                    raise ConfigError("Tệp Q8 nằm ngoài kho model.")
+                if path.is_symlink():
+                    path.unlink()
+                elif path.is_file():
+                    _move_to_trash(path, hf_cache_root() / ".trash", allowed_roots=[hf_cache_root()], label=model_id)
+            self._size_cache.clear()
+            return self.status_for(spec)
         if _uses_remote_endpoint(spec):
             raise ConfigError(
                 f"{spec.display_name} không có payload cục bộ để gỡ."
@@ -288,6 +312,8 @@ class ModelStorage:
 
     def removal_preview(self, model_id: str) -> str:
         spec = self.registry.get(model_id)
+        if model_id == vieneu_rust.MODEL_ID:
+            return f"Chỉ gỡ GGUF Q8 tại {vieneu_rust.model_file()}. Giữ worker và các phiên bản VieNeu khác."
         if spec.required:
             return f"{spec.display_name} là model bắt buộc nên không nên gỡ."
         paths: list[str] = []
@@ -477,6 +503,9 @@ class ModelStorage:
         return size_mb
 
     def _cache_size_mb(self, spec: ModelSpec) -> float:
+        if spec.model_id == vieneu_rust.MODEL_ID:
+            path = vieneu_rust.model_file()
+            return round(path.stat().st_size / (1024 * 1024), 2) if path.is_file() else 0.0
         total = 0.0
         seen: set[Path] = set()
         for repo in _repos_for_spec(spec):

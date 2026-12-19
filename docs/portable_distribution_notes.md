@@ -1,6 +1,6 @@
 # Portable Distribution Notes
 
-Ngày ghi chú: 2026-05-14
+Cập nhật ngày 19/12/2026
 
 Tên bản phát hành cho khách: `colinttslocal`.
 
@@ -35,6 +35,13 @@ Build bản owner/internal để dùng trên máy thuê, không yêu cầu nhậ
 ```powershell
 powershell -ExecutionPolicy Bypass -File packaging\build_portable.ps1 -OutputRoot "D:\_coder" -IncludeEngineEnvs -IncludeWorkerCaches -IncludeUserState -OwnerBuild
 ```
+
+Với [VieNeu Rust Q8](vieneu-engine.md#vieneu-v3-turbo-rust-q8) trên Windows x64,
+`-IncludeEngineEnvs` chép bộ chạy 0.2.0 đã cài cùng giấy phép, danh mục giọng và
+từ điển. Để dùng ngoại tuyến, thêm `-IncludeWorkerCaches` và kiểm tra trước rằng
+GGUF đã có trong kho mặc định `.hf_cache/hub`. Tùy chọn này cũng chép kho của các
+worker khác. Nếu thiếu Q8, có thể dùng **Quản lý model → Tải model** trên máy đích
+khi có mạng. Cần rà điều kiện phân phối lại trước khi gửi kèm bộ chạy và dữ liệu.
 
 Nếu runtime Python của `uv` bị khóa quyền trên máy build, có thể truyền thêm `-RuntimeSource "C:\path\to\python"` để dùng một thư mục Python 3.12 khác làm nguồn runtime portable.
 

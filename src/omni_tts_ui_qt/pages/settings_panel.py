@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from omni_tts_core import vieneu_rust
 from omni_tts_core.pause_presets import (
     PARAGRAPH_PAUSE_FIELD,
     PAUSE_PRESET_KEYS,
@@ -861,6 +862,14 @@ class SettingsPanel(QScrollArea):
 
         if policy.codec.supported:
             self._populate_codecs(policy.model_id, keep_current=not seed_defaults)
+        if policy.sampling.supported:
+            is_rust = policy.model_id == vieneu_rust.MODEL_ID
+            self.vieneu_group.temperature.setMaximum(
+                vieneu_rust.MAX_TEMPERATURE if is_rust else field_limits.limit("temperature").maximum
+            )
+            self.vieneu_group.top_k.setMaximum(
+                vieneu_rust.MAX_TOP_K if is_rust else field_limits.limit("top_k").ints()[1]
+            )
         if not seed_defaults:
             return
         if policy.sampling.supported:

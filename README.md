@@ -2,6 +2,11 @@
 
 App TTS local ưu tiên tiếng Việt, có lõi tách khỏi giao diện để sau này đổi Gradio sang CustomTkinter, PyQt6 hoặc giao diện khác mà không phải viết lại logic model.
 
+**VieNeu Rust Q8 đã có trên nhánh `main` để thử nghiệm trên Windows x64.**
+Chọn thủ công khi muốn đọc tiếng Việt bằng CPU với 25 giọng cố định.
+Xem [cách cài và đọc thử](#vieneu-rust-q8), [ví dụ MCP](docs/mcp-server.md#rust-q8-mcp)
+và [kết quả thử hai chương dài](plans/2026-12-19-vieneu-rust/ket-qua.md).
+
 Phiên bản **0.7.0** thêm nghe mẫu, lọc giọng ZeroTTS và hai lựa chọn chạy cục bộ.
 Với truyện đang làm, mở lại **Lượt đã lưu** và giữ nguyên mô hình, giọng cùng
 thiết lập của lượt trước. Bốn bản ZeroTTS cũ và VieNeu v3 Turbo 3.6.4 vẫn có sẵn.
@@ -159,6 +164,50 @@ sang. Mở lại Colin và kết nối MCP sau khi cập nhật để nhận tí
 Xem [hướng dẫn EPUB và nhạc](docs/epub-audiobooks.md) cùng
 [hợp đồng MCP](docs/mcp-server.md) để chọn chương, xuất SRT và điều khiển từ agent.
 
+<a id="vieneu-rust-q8"></a>
+
+## Dùng VieNeu Rust Q8 trong Colin TTS Studio
+
+**Truyện đang làm** cần giữ đúng phiên bản và giọng đã chọn. Vào **Hàng đợi file → Lượt đã lưu**
+để [tiếp tục lượt cũ](docs/file-queue-resume.md). Giọng Ngọc Huyền của Q8 có dữ liệu
+khác bản 3.8.7. Chỉ đổi model khi tạo lượt mới.
+
+| Model VieNeu v3 Turbo | Mã dùng trong MCP | Giọng cố định | Mặc định |
+|---|---|---:|---|
+| 3.6.4 | `vieneu_v3_turbo` | 23 | Minh Quân |
+| 3.8.7 | `vieneu_v3_turbo_387` | 25 | Hải Đăng |
+| Rust Q8 thử nghiệm | `vieneu_v3_turbo_rust_q8` | 25 | Hải Đăng |
+
+### Cài và đọc thử
+
+1. Trên Windows x64, đợi các lượt đang chạy hoàn tất rồi mở lại Studio bằng `run_qt.bat`.
+2. Vào **Quản lý model**, tìm `Rust Q8`, chọn **VieNeu v3 Turbo Rust Q8 · CPU nhẹ · Thử nghiệm**
+   và bấm **Tải model** nếu chưa cài. Lần đầu cần Internet. Colin kiểm tra tệp và đọc thử
+   trước khi báo sẵn sàng. Bộ chạy cùng dữ liệu chiếm khoảng 254 MiB. Nút **Cài worker**
+   chỉ cài bộ chạy. Không cần cài thêm Python cho VieNeu hay CUDA.
+3. Trong **Studio**, chọn **Nhà cung cấp → VieNeu**, chọn đúng **Model TTS** vừa cài,
+   **Tiếng Việt**, **Tự động** hoặc **CPU Candle Q8**. Chọn một giọng cố định, ví dụ
+   **Hải Đăng** hoặc **Quỳnh Anh**.
+4. Dán một đoạn có tên riêng, số và hội thoại. Bỏ chọn **Tách mỗi đoạn/dòng SRT thành file riêng**
+   nếu muốn một tệp liền. Bật **Xuất kèm SRT** khi cần phụ đề. Bấm **Tạo giọng đọc** rồi
+   nghe lại trước khi đưa cả chương vào hàng đợi.
+
+Q8 tạo giọng mono 48 kHz. Mặc định nhiệt độ 0,8 và Top-K 25. Bản này chỉ dùng CPU
+cục bộ và giọng có sẵn. Các tính năng clone, cảm xúc, chỉnh tốc độ, cao độ, GPU, Colab
+và nhóm CPU chưa được hỗ trợ. Bỏ các chỉ dẫn như `[cười]` trước khi đọc.
+
+### Khi đọc truyện dài
+
+- Với EPUB, thử trước một chương, kiểm tra tên nhân vật, nhịp chuyển cảnh và nhạc.
+  Khi bị gián đoạn, giữ tệp nguồn và thư mục kết quả để Colin dùng lại chương đã hoàn tất.
+- **Chỉ theo đoạn** phù hợp nếu chỉ cần SRT thường. **Theo đoạn + từng tiếng/từ**
+  cần [bộ căn mốc riêng](docs/syllable-subtitles.md), dùng thêm RAM và có thể tải model lần đầu.
+  Khi có cảnh báo, nghe lại đoạn được nêu. Trong bài thử Quỳnh Anh, thêm dấu phẩy
+  trong “Hóa ra, hộp bánh…” giúp đọc rõ tiếng “hộp”.
+- Nếu Windows báo thiếu bộ nhớ, đợi tác vụ nặng khác kết thúc rồi thử lại.
+  Nếu báo sai phiên bản tệp, [kiểm tra bộ chạy Q8](docs/vieneu-engine.md#vieneu-v3-turbo-rust-q8)
+  trước khi tiếp tục. Không chép đè tệp giọng từ bản khác.
+
 ## MCP server
 
 MCP chạy tại máy qua stdio, dùng chung thư viện giọng, mô hình, kiểm tra GPU
@@ -167,12 +216,12 @@ chạy `.venv\Scripts\colin-studio-tts-mcp.exe` trong thư mục dự án.
 Có thể khởi động từ thư mục gốc bằng lệnh sau.
 
 ```powershell
-uv run --inexact --extra mcp colin-studio-tts-mcp
+uv run --no-sync colin-studio-tts-mcp
 ```
 
 1. Gọi `health()` và kiểm tra cả `version` lẫn `installed_distribution_version`.
    Nếu phiên cũ còn chạy, đợi tác vụ hiện tại xong rồi kết nối lại phiên đó.
-2. Gọi `list_models(provider_id="zerotts", installed_only=true)`. Lấy
+2. Gọi `list_models(installed_only=true)` hoặc [tìm riêng Rust Q8](docs/mcp-server.md#rust-q8-mcp). Lấy
    `get_generation_contract` cho đúng mã mô hình trước khi tạo giọng.
 3. Tìm giọng bằng `list_voices(model_id="zerotts_202m_onnx_int8", query="nữ kể chuyện")`.
    Khi `preview_available` là `true`, có thể phát tệp `preview_path` tại máy.
@@ -250,9 +299,10 @@ Bản UI và quản lý model chạy với nhóm thư viện nhẹ. Khi muốn d
 - `Cài GPU/CUDA`: cài bộ tăng tốc CUDA phù hợp với provider/model.
 
 Ứng dụng gọi các tệp `install_*.bat` khi cần trên Windows. Các bộ máy TTS
-chạy trong môi trường riêng dưới `engines/`. VieNeu có ba môi trường độc lập
+chạy trong môi trường riêng dưới `engines/`. VieNeu có ba môi trường Python độc lập
 gồm `vieneu_v3_387_worker` cho 3.8.7, `vieneu_v3_worker` cho 3.6.4 và
-`vieneu_worker` cho VieNeu v2/GGUF cũ.
+`vieneu_worker` cho VieNeu v2/GGUF cũ. [Rust Q8](#vieneu-rust-q8) dùng
+`vieneu_rust_worker` riêng và được cài trực tiếp từ **Tải model**.
 
 Ba provider ONNX độc lập được ghi rõ xuất xứ trong tên catalog:
 
@@ -288,7 +338,7 @@ VieNeu v3 Turbo **3.8.7** có bộ cài riêng `install_vieneu_v3_387_worker.bat
 và 25 giọng. Mặc định dùng Hải Đăng trên CPU ONNX FP32. Một số giọng cùng tên
 có dữ liệu mới, nên giữ bản 3.6.4 cho dự án đã chọn bản đó. Khi chọn 3.8.7,
 các tên Minh Quân, Mạnh Dũng và Anh Khôi lần lượt trỏ tới Hải Đăng, Quốc Tuấn
-và Thiện Minh. Hai lựa chọn mới chỉ chạy ở máy này.
+và Thiện Minh. Bản 3.8.7 chỉ chạy ở máy này.
 
 ### Higgs TTS 3 trên GPU từ xa
 
@@ -327,7 +377,7 @@ File này tự `uv sync --inexact --extra qt` (cài PySide6) rồi mở `omni-tt
   `provider_registry`, không hardcode logic vào GUI).
 - **Chọn model theo nhà cung cấp**: catalog có hơn 40 model nên cả hai giao diện
   (Qt và Tkinter) đều có combobox `Nhà cung cấp` kèm số lượng
-  (`VieNeu (19)`, `Piper ONNX (46)`…) đứng trước combobox `Model TTS`; chọn nhà cung
+  theo từng nhóm đứng trước combobox `Model TTS`; chọn nhà cung
   cấp trước rồi mới chọn model. Danh sách mở sẵn ở nhà cung cấp của model đang lưu.
   Tab **Quản lý model** dùng đúng cơ chế đó: có bộ lọc `Nhà cung cấp` + ô tìm kiếm,
   bảng luôn **nhóm theo nhà cung cấp** (thứ tự khai báo trong provider registry) rồi
@@ -421,8 +471,8 @@ models/
 ```
 
 App sẽ ưu tiên load model từ đường dẫn local trong dự án.
-VieNeu v3 và VieNeu v2 dùng hai worker độc lập, nhưng cùng tái sử dụng Hugging
-Face cache nằm trong `.hf_cache/`; không phụ thuộc Python hoặc project bên ngoài.
+Các phiên bản VieNeu dùng worker độc lập và dùng chung kho Hugging Face ở
+`.hf_cache/` theo mặc định. Mỗi bản v3 yêu cầu đúng phiên bản tệp của mình.
 
 ## Giao diện Tkinter
 

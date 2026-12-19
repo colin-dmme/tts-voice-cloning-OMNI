@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from omni_tts_core import vieneu_rust
 from omni_tts_core.paths import PROJECT_ROOT, project_path
 
 if TYPE_CHECKING:
@@ -90,6 +91,8 @@ def portable_python_path() -> Path:
 
 
 def is_worker_installed(worker_name: str) -> bool:
+    if worker_name == vieneu_rust.WORKER:
+        return vieneu_rust.runtime_ready()
     if worker_venv_python(worker_name).exists():
         return _worker_artifacts_ready(worker_name)
     site_packages = worker_site_packages(worker_name)
@@ -115,6 +118,8 @@ def _worker_artifacts_ready(worker_name: str) -> bool:
 
 
 def worker_install_path(worker_name: str) -> Path:
+    if worker_name == vieneu_rust.WORKER:
+        return vieneu_rust.native_dir()
     if worker_venv_python(worker_name).exists():
         return worker_venv_path(worker_name)
     site_packages = worker_site_packages(worker_name)
@@ -204,6 +209,9 @@ def install_base_runtime(provider: str) -> str:
 
 
 def install_base_runtime_for_spec(spec: "ModelSpec") -> str:
+    if spec.model_id == vieneu_rust.MODEL_ID:
+        vieneu_rust.install(spec, worker_only=True)
+        return "Đã kiểm tra và cài bộ chạy VieNeu Rust Q8 cho Windows x64."
     script = base_installer_for_spec(spec)
     label = worker_label_for_spec(spec)
     if script is not None and script.exists():

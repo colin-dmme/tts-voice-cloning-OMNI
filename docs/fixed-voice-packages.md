@@ -71,12 +71,18 @@ trước khi chọn cho nội dung dài.
 
 ### VieNeu v3 Turbo
 
-`vieneu_v3_turbo` cung cấp 14 preset 48 kHz và chế độ clone Profile riêng biệt.
-App chỉ tải các artifact cần cho PyTorch GPU và ONNX INT8 CPU, cộng MOSS tokenizer,
-thay vì tải mọi biến thể của repo.
+Chọn đúng phiên bản trước khi chọn giọng. Cả ba bản xuất âm thanh 48 kHz.
 
-Trên máy GTX 1080 Ti đã đo, `Auto` ưu tiên ONNX INT8 CPU vì nhanh hơn PyTorch GPU
-cho model v3. Người dùng vẫn có thể chọn CUDA thủ công để A/B.
+| Mã model | Giọng cố định | Giọng mặc định | Clone từ Profile | Auto tại máy |
+|---|---:|---|---|---|
+| `vieneu_v3_turbo` (3.6.4) | 23 | Minh Quân | Có | ONNX FP32 CPU |
+| `vieneu_v3_turbo_387` (3.8.7) | 25 | Hải Đăng | Có | ONNX FP32 CPU |
+| `vieneu_v3_turbo_rust_q8` (thử nghiệm) | 25 | Hải Đăng | Không | Candle Q8 CPU, Windows x64 |
+
+Rust Q8 và 3.8.7 có cùng 25 tên giọng. Dữ liệu Ngọc Huyền của hai bản khác nhau.
+Rust Q8 chỉ nhận tên trong danh mục của chính nó. Qua MCP, lấy `voice_id` bằng
+`list_voices` cho đúng `model_id`. Xem [ví dụ gọi MCP](mcp-server.md#rust-q8-mcp)
+hoặc [cách đọc thử trong Studio](../README.md#vieneu-rust-q8).
 
 ## Thêm một giọng Piper mới
 
@@ -116,5 +122,7 @@ Sau khi khởi động lại, model tự xuất hiện trong danh sách model v�
 - **Piper:** tải bằng HF cache tạm, sau đó chỉ giữ package tự chứa trong
   `models/piper`. Khi người dùng xác nhận gỡ, package bị xóa thật để giải phóng
   dung lượng và có thể tải lại bình thường.
-- **Provider khác:** vẫn dùng chính sách `.trash`/HF cache an toàn hiện có.
+- **VieNeu Rust Q8** chỉ gỡ mục GGUF của Q8, giữ bộ chạy và các phiên bản khác.
+  Nút **Tải model** cài lại tệp còn thiếu và kiểm tra trước khi đọc.
+- Các provider khác vẫn dùng chính sách `.trash` và kho Hugging Face hiện có.
 - Worker dùng chung không bị gỡ cùng một voice package.

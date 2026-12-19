@@ -55,6 +55,10 @@ def _omnivoice(spec: ModelSpec, cache: object | None) -> BaseTtsEngine:
 
 
 def _vieneu(spec: ModelSpec, cache: object | None) -> BaseTtsEngine:
+    if spec.runtime.get("worker_kind") == "vieneu_rust":
+        from omni_tts_core.engines.vieneu_rust_engine import VieneuRustEngine
+
+        return VieneuRustEngine(spec)
     if spec.model_id == "vieneu_v3_turbo":
         return VieneuRoutingEngine(spec, cache)
     return VieneuSubprocessEngine(spec, cache)

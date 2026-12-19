@@ -5,6 +5,7 @@ from pathlib import Path
 from threading import Event, Lock
 from typing import Callable
 
+from omni_tts_core import vieneu_rust
 from omni_tts_core.audio.wav_tools import (
     concatenate_segments_with_pauses,
     duration_seconds,
@@ -556,6 +557,14 @@ class TtsService:
         ]
 
     def remove_model(self, model_id: str) -> ModelStatus:
+        if model_id == vieneu_rust.MODEL_ID:
+            # Never interrupt a render or unload a different book's model.
+            with self.process_lock.acquire():
+                with self._engine_lock:
+                    engine = self._engines.pop(model_id, None)
+                    if engine is not None:
+                        engine.close()
+                return self.storage.remove(model_id)
         return self.storage.remove(model_id)
 
     def model_removal_preview(self, model_id: str) -> str:
@@ -772,6 +781,7 @@ class TtsService:
         ]
         check_cancel(cancel_event)
         emit_progress(progress_callback, f"Đang tạo {len(chunks)} đoạn...", 0, len(chunks))
+        self._save_rust_batches(spec, engine_requests, job_dir)
         batch_results = engine.generate_batch(
             engine_requests,
             progress_callback=lambda done, total: emit_progress(
@@ -1131,6 +1141,11 @@ class TtsService:
             validate_alignment_support(request.language)
         uses_remote_compute = request.runtime_target == "remote"
         if not uses_remote_compute and not self.storage.is_installed(spec):
+            if spec.runtime.get("worker_kind") == "vieneu_rust":
+                raise ModelMissingError(
+                    "VieNeu Rust Q8 cần Windows x64 và đúng bộ chạy, giọng, từ điển, GGUF. "
+                    "Mở Quản lý model và chọn Tải model để kiểm tra hoặc cài đặt."
+                )
             if spec.provider in ("vieneu", "valtec"):
                 raise ModelMissingError(
                     f"{spec.display_name} chưa được cài. "
@@ -1141,7 +1156,9 @@ class TtsService:
             )
         missing_required = []
         descriptor = provider_descriptor(spec.provider)
-        if not uses_remote_compute and (not descriptor or descriptor.storage_mode != "remote"):
+        # Candle Q8 includes its codec and has no dependency on OmniVoice's tokenizer.
+        if (not uses_remote_compute and spec.runtime.get("worker_kind") != "vieneu_rust"
+                and (not descriptor or descriptor.storage_mode != "remote")):
             missing_required = [
                 item
                 for item in self.missing_required_models()
@@ -1153,6 +1170,12 @@ class TtsService:
                 f"Thiếu model phụ trợ bắt buộc: {names}. "
                 "Vào tab Quản lý model và bấm Tải các model bắt buộc còn thiếu."
             )
+
+    def _save_rust_batches(self, spec, requests, job_dir: Path) -> None:
+        if spec.runtime.get("worker_kind") == "vieneu_rust" and requests:
+            from omni_tts_core.engines.vieneu_rust_engine import batch_manifest
+
+            self.job_store.save_json(job_dir / "rust-batches.json", batch_manifest(requests, spec))
 
     def _cached_prompt_path_for(
         self,
@@ -1438,6 +1461,7 @@ class TtsService:
                 total,
             )
 
+        self._save_rust_batches(spec, engine_requests, job_dir)
         batch_results = engine.generate_batch(
             engine_requests,
             progress_callback=on_batch_progress,
@@ -1966,6 +1990,10 @@ def _check_local_voice_space(spec, request, job_dir: Path, output_dir: Path, tex
     estimate = len(text.split()) * 2 * 48000 // 6
     scratch = PROJECT_ROOT / "outputs"
     scratch = scratch if scratch.is_dir() else PROJECT_ROOT
+    if spec.runtime.get("worker_kind") == "vieneu_rust":
+        import tempfile
+
+        scratch = Path(tempfile.gettempdir())
     try:
         same_disk = scratch.stat().st_dev == output_dir.stat().st_dev
     except OSError:
@@ -2002,6 +2030,10 @@ def _resolve_output_stem(request: GenerateSpeechRequest) -> str:
 
 
 def _validate_request_for_model(request: GenerateSpeechRequest, spec: ModelSpec) -> None:
+    if spec.runtime.get("worker_kind") == "vieneu_rust":
+        from omni_tts_core.engines.vieneu_rust_engine import validate_options
+
+        validate_options(request)
     if spec.runtime.get("cpu_only") and request.runtime_target == "cuda":
         raise ConfigError(f"{spec.display_name} chỉ hỗ trợ CPU.")
     if request.speaker_id and spec.runtime.get("voice_aliases"):

@@ -1,6 +1,6 @@
 # Runtime Device Policy cho app đa engine
 
-Cập nhật: 2026-05-16
+Cập nhật ngày 19/12/2026
 
 ## Mục tiêu
 
@@ -38,7 +38,9 @@ Tùy chọn thiết bị nằm ở tab Nâng cao:
 |---|---|---|---|
 | OmniVoice | Dùng CUDA nếu PyTorch CUDA khả dụng, ngược lại CPU | Ép `device_map=cpu` | Ép `device_map=cuda:0`, báo lỗi nếu thiếu CUDA |
 | VieNeu Standard/PyTorch | Dùng CUDA nếu worker đủ CUDA; nếu không giữ CPU/runtime hiện tại | Ép `backbone_device`, `codec_device`, `pytorch_device` sang CPU | Ép sang CUDA; GGUF cần llama.cpp GPU offload |
-| VieNeu Turbo | Dùng CUDA nếu worker có `onnxruntime-gpu`; nếu không giữ CPU/runtime hiện tại | Ép `device=cpu` | Ép `device=cuda`; cần `onnxruntime-gpu` |
+| VieNeu Turbo đời trước | Dùng CUDA nếu worker có `onnxruntime-gpu`; nếu không giữ CPU/runtime hiện tại | Ép `device=cpu` | Ép `device=cuda`; cần `onnxruntime-gpu` |
+| VieNeu v3 Turbo 3.6.4 và 3.8.7 | CPU ONNX FP32 | CPU ONNX FP32 | PyTorch nếu đã cài CUDA cho đúng worker |
+| [VieNeu v3 Turbo Rust Q8](vieneu-engine.md#vieneu-v3-turbo-rust-q8) | CPU Candle Q8 trên Windows x64 | CPU Candle Q8 | Không hỗ trợ. Nút cài GPU bị khóa khi chỉ chọn Q8 |
 | Qwen3 TTS | Worker tự dùng CUDA nếu PyTorch CUDA khả dụng | Gửi `device_map=cpu` | Gửi `device_map=cuda:0`, báo lỗi nếu thiếu CUDA |
 | Valtec | Mặc định CPU | Gửi `device=cpu` | Gửi `device=cuda`, chỉ dùng khi worker có PyTorch CUDA |
 

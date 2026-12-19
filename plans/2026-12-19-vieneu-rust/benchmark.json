@@ -1,0 +1,1858 @@
+{
+  "date": "2026-12-19",
+  "host": "Windows x64 / Intel Core i9-10900 / CPU only",
+  "colin_commit": "db5f56eaff46f2f0bfead8094dd249230f25b31e",
+  "rust_tag": "v0.2.0",
+  "rust_commit": "f5d90519475c7811ea833cd8f1b5a1de3c1d5233",
+  "hugging_face": {
+    "pnnbao-ump/VieNeu-TTS-v3-Turbo": {
+      "onnx_update_and_base": "8b7e9cffb4b41918cb638b9f62f0a751184d14a6",
+      "gguf/vieneu-v3-turbo-q8_0.gguf": "b5daee790bf7f94da74232259b4d8388dd2b80a7"
+    },
+    "OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX": "ceff0d0749bfb3fa2d61149794ec6feef0d1e1ae",
+    "OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano": "6aa02b01e445cc585582cf0ba480bc3ea6c8dd68"
+  },
+  "release_zip_sha256": "5784f7d35395120001a0e685c6735746739de9e59c93bc614f9ed4e9aced4ae7",
+  "windows_files": {
+    "assets/voices_v3_turbo.json": {
+      "bytes": 180332,
+      "sha256": "e1f13cd2c2e0d29fdab5e15bfd7a30f3d7b768e6132bb43dd2b853f8efefdce9"
+    },
+    "LICENSE": {
+      "bytes": 11558,
+      "sha256": "1eb85fc97224598dad1852b5d6483bbcf0aa8608790dcc657a5a2a761ae9c8c6"
+    },
+    "models/sea_g2p.bin": {
+      "bytes": 62829820,
+      "sha256": "4346e690d0711ebc5231e7a42c5c88aaf6e40377e894b4617c018fd81c6f4096"
+    },
+    "models/vieneu-tts-v3-turbo/gguf/vieneu-v3-turbo-q8_0.gguf": {
+      "bytes": 187917664,
+      "sha256": "a60569e5d7dd6f24cbb7bb2e7c472bb988ad19563a4e78f0cc67cc53fd189bb4"
+    },
+    "README.md": {
+      "bytes": 47787,
+      "sha256": "604c335b040cfff547917f8be163af49a7001baab3dfcaee6ff070aaf5c8f187"
+    },
+    "runtime/onnxruntime.dll": {
+      "bytes": 17253728,
+      "sha256": "cb2fa518b18356617f6f9f460c012501da2819ec7e5c1d80bd8f5de20492db0c"
+    },
+    "runtime/onnxruntime_providers_shared.dll": {
+      "bytes": 21816,
+      "sha256": "8cea20be64259950cda8643af0ed42c2a424400fc3bb9bb29f9a35cee6b3419f"
+    },
+    "vieneu.exe": {
+      "bytes": 15469056,
+      "sha256": "694cf6d80e90a214e5d2d6f02e25b40a67ae36f29cafc91dd5d24c20ee024e4f"
+    }
+  },
+  "sha256_colin_387_voices": "16c4fb501f6ce07a3a39f6a85cc745c76879c163f1470b7ef579ffac2cef8832",
+  "variants": {
+    "colin": "Colin 0.7.0, vieneu_v3_turbo_387 --serve, ORT 1.32.0, CPU",
+    "q8": "vieneu worker --model q8 --backend candle --cpu",
+    "base": "vieneu worker --model <snapshot> --backend candle --cpu",
+    "ort": "vieneu worker --model <snapshot> --backend onnx --cpu, ORT 1.31.1 bundled"
+  },
+  "measurement": {
+    "unit": "seconds unless otherwise indicated",
+    "memory": "[working set, peak working set, private] in MiB, worker and its children. Peak for short summary excludes extra streaming pass.",
+    "after": "memory 0.3 s after unload",
+    "cold": "start worker to first completed single WAV. Windows cache not cleared.",
+    "load": "seconds from request to loaded event, includes process creation on cold run only",
+    "scenes": "elapsed times of events within one request",
+    "ttfa": "parent receipt of first audio event after warm-up",
+    "rtf": "wall seconds / generated audio seconds",
+    "rounds": "Each fresh worker: cold then b1 (Hải Đăng), b2 (Quỳnh Anh), Rust only: stream first sentence again, then unload.",
+    "order": [
+      [
+        "q8",
+        "ort",
+        "colin",
+        "base"
+      ],
+      [
+        "colin",
+        "base",
+        "ort",
+        "q8"
+      ],
+      [
+        "ort",
+        "q8",
+        "base",
+        "colin"
+      ]
+    ],
+    "threads_onnx": 8,
+    "RAYON_NUM_THREADS": 8,
+    "temperature": 0.8,
+    "top_k": 25,
+    "repetition_window": 64,
+    "rust_seeds": [
+      41,
+      42,
+      43
+    ],
+    "colin_seed": null,
+    "audio": "48 kHz mono WAV, pre Studio processing"
+  },
+  "corpus": {
+    "warm": "Tôi nghe tiếng mưa rơi bên hiên nhà.",
+    "texts": [
+      "Sáng nay, tôi ghé chợ Tân Định mua một bó hoa.",
+      "Đúng 7 giờ 30 phút, chuyến xe rời bến với 25 hành khách.",
+      "Bên kia sông, ngọn đèn cuối cùng vừa tắt. Anh vẫn đứng đợi dưới mưa.",
+      "Gió thổi qua hàng tre, mang theo mùi rơm mới.",
+      "Lan khẽ hỏi, anh có còn nhớ bến đò xưa không?",
+      "Chiếc đồng hồ trên tường điểm ba tiếng. Cả căn phòng bỗng im lặng."
+    ]
+  },
+  "short": {
+    "colin": {
+      "summary": {
+        "cold_s": 3.5953,
+        "warm_batch_s": 10.5318,
+        "peak_MiB": 1401.21,
+        "aggregate_RTF": 0.56136,
+        "wall_s": 31.6609,
+        "audio_s": 56.4
+      },
+      "rounds": [
+        {
+          "cold": {
+            "wall": 3.9476,
+            "memory": [
+              1232.96,
+              1249.7,
+              1871.09
+            ],
+            "durations": [
+              1.68
+            ],
+            "rms": [
+              0.11439
+            ],
+            "rtf": 2.3497
+          },
+          "b1": {
+            "wall": 5.457,
+            "memory": [
+              1384.8,
+              1401.24,
+              2012.2
+            ],
+            "durations": [
+              2.64,
+              3.28,
+              3.36
+            ],
+            "rms": [
+              0.11757,
+              0.10848,
+              0.10967
+            ],
+            "rtf": 0.588
+          },
+          "b2": {
+            "wall": 5.0748,
+            "memory": [
+              1387.43,
+              1404.04,
+              2012.99
+            ],
+            "durations": [
+              2.72,
+              3.2,
+              3.6
+            ],
+            "rms": [
+              0.10105,
+              0.10716,
+              0.09599
+            ],
+            "rtf": 0.5331
+          }
+        },
+        {
+          "cold": {
+            "wall": 3.3505,
+            "memory": [
+              1232.41,
+              1249.16,
+              1869.41
+            ],
+            "durations": [
+              1.6
+            ],
+            "rms": [
+              0.11772
+            ],
+            "rtf": 2.0941
+          },
+          "b1": {
+            "wall": 5.0475,
+            "memory": [
+              1381.91,
+              1399.19,
+              2010.73
+            ],
+            "durations": [
+              2.56,
+              3.2,
+              3.6
+            ],
+            "rms": [
+              0.10632,
+              0.10162,
+              0.10015
+            ],
+            "rtf": 0.5393
+          },
+          "b2": {
+            "wall": 5.3997,
+            "memory": [
+              1382.75,
+              1400.84,
+              2009.9
+            ],
+            "durations": [
+              2.64,
+              3.2,
+              3.76
+            ],
+            "rms": [
+              0.09891,
+              0.09432,
+              0.09495
+            ],
+            "rtf": 0.5625
+          }
+        },
+        {
+          "cold": {
+            "wall": 3.5953,
+            "memory": [
+              1232.01,
+              1248.76,
+              1868.54
+            ],
+            "durations": [
+              1.6
+            ],
+            "rms": [
+              0.11241
+            ],
+            "rtf": 2.2471
+          },
+          "b1": {
+            "wall": 5.4681,
+            "memory": [
+              1379.89,
+              1398.95,
+              2006.89
+            ],
+            "durations": [
+              2.56,
+              3.28,
+              3.36
+            ],
+            "rms": [
+              0.10221,
+              0.10289,
+              0.10661
+            ],
+            "rtf": 0.5944
+          },
+          "b2": {
+            "wall": 5.2138,
+            "memory": [
+              1382.24,
+              1401.21,
+              2008.43
+            ],
+            "durations": [
+              2.72,
+              3.12,
+              3.6
+            ],
+            "rms": [
+              0.10567,
+              0.10214,
+              0.11083
+            ],
+            "rtf": 0.5523
+          }
+        }
+      ]
+    },
+    "q8": {
+      "summary": {
+        "cold_s": 1.5316,
+        "warm_batch_s": 11.322,
+        "peak_MiB": 524.43,
+        "aggregate_RTF": 0.584,
+        "wall_s": 33.3583,
+        "audio_s": 57.12,
+        "ttfa_s": 0.4369,
+        "loaded_s": 0.3555,
+        "unloaded_MiB": 35.86
+      },
+      "rounds": [
+        {
+          "cold": {
+            "backend": "Candle / CPU / Q8_0 (GGUF)",
+            "load": 0.6712,
+            "scenes": [
+              1.7232
+            ],
+            "wall": 1.7232,
+            "memory": [
+              430.48,
+              524.9,
+              408.8
+            ],
+            "durations": [
+              1.68
+            ],
+            "rms": [
+              0.09457
+            ],
+            "rtf": 1.0257
+          },
+          "b1": {
+            "backend": "Candle / CPU / Q8_0 (GGUF)",
+            "load": 0.0008,
+            "scenes": [
+              1.4996,
+              3.4178,
+              5.5373
+            ],
+            "wall": 5.5374,
+            "memory": [
+              433.92,
+              524.9,
+              409.81
+            ],
+            "durations": [
+              2.72,
+              3.44,
+              3.76
+            ],
+            "rms": [
+              0.09713,
+              0.10003,
+              0.10386
+            ],
+            "rtf": 0.5582
+          },
+          "b2": {
+            "backend": "Candle / CPU / Q8_0 (GGUF)",
+            "load": 0.0009,
+            "scenes": [
+              1.9486,
+              4.0768,
+              6.1418
+            ],
+            "wall": 6.1418,
+            "memory": [
+              433.55,
+              524.9,
+              409.69
+            ],
+            "durations": [
+              2.72,
+              3.2,
+              3.6
+            ],
+            "rms": [
+              0.10087,
+              0.09812,
+              0.09178
+            ],
+            "rtf": 0.6451
+          },
+          "stream": {
+            "backend": "Candle / CPU / Q8_0 (GGUF)",
+            "load": 0.0008,
+            "ttfa": 0.4297,
+            "scenes": [
+              1.5242
+            ],
+            "wall": 1.5242,
+            "memory": [
+              433.64,
+              524.9,
+              410.01
+            ],
+            "durations": [
+              2.72
+            ],
+            "rms": [
+              0.09713
+            ],
+            "rtf": 0.5604
+          },
+          "unload": [
+            {
+              "event": "unloaded",
+              "id": "end",
+              "unloaded": true
+            },
+            {
+              "event": "complete",
+              "id": "end"
+            }
+          ],
+          "after": [
+            46.59,
+            524.9,
+            25.31
+          ]
+        },
+        {
+          "cold": {
+            "backend": "Candle / CPU / Q8_0 (GGUF)",
+            "load": 0.3328,
+            "scenes": [
+              1.322
+            ],
+            "wall": 1.322,
+            "memory": [
+              416.99,
+              524.28,
+              405.22
+            ],
+            "durations": [
+              1.68
+            ],
+            "rms": [
+              0.11546
+            ],
+            "rtf": 0.7869
+          },
+          "b1": {
+            "backend": "Candle / CPU / Q8_0 (GGUF)",
+            "load": 0.0007,
+            "scenes": [
+              1.3959,
+              3.2228,
+              5.1075
+            ],
+            "wall": 5.1075,
+            "memory": [
+              422.22,
+              524.28,
+              409.25
+            ],
+            "durations": [
+              2.56,
+              3.28,
+              3.52
+            ],
+            "rms": [
+              0.10949,
+              0.09932,
+              0.10798
+            ],
+            "rtf": 0.5457
+          },
+          "b2": {
+            "backend": "Candle / CPU / Q8_0 (GGUF)",
+            "load": 0.0007,
+            "scenes": [
+              1.5154,
+              3.2759,
+              5.2496
+            ],
+            "wall": 5.2496,
+            "memory": [
+              424.28,
+              524.28,
+              412.05
+            ],
+            "durations": [
+              2.88,
+              3.28,
+              3.76
+            ],
+            "rms": [
+              0.10226,
+              0.10493,
+              0.10407
+            ],
+            "rtf": 0.5292
+          },
+          "stream": {
+            "backend": "Candle / CPU / Q8_0 (GGUF)",
+            "load": 0.0008,
+            "ttfa": 0.4369,
+            "scenes": [
+              1.5437
+            ],
+            "wall": 1.5438,
+            "memory": [
+              422.12,
+              524.28,
+              409.36
+            ],
+            "durations": [
+              2.56
+            ],
+            "rms": [
+              0.10949
+            ],
+            "rtf": 0.603
+          },
+          "unload": [
+            {
+              "event": "unloaded",
+              "id": "end",
+              "unloaded": true
+            },
+            {
+              "event": "complete",
+              "id": "end"
+            }
+          ],
+          "after": [
+            35.86,
+            524.28,
+            23.15
+          ]
+        },
+        {
+          "cold": {
+            "backend": "Candle / CPU / Q8_0 (GGUF)",
+            "load": 0.3555,
+            "scenes": [
+              1.5315
+            ],
+            "wall": 1.5316,
+            "memory": [
+              416.7,
+              524.43,
+              405.11
+            ],
+            "durations": [
+              1.84
+            ],
+            "rms": [
+              0.10469
+            ],
+            "rtf": 0.8324
+          },
+          "b1": {
+            "backend": "Candle / CPU / Q8_0 (GGUF)",
+            "load": 0.0008,
+            "scenes": [
+              1.4074,
+              3.4308,
+              5.5867
+            ],
+            "wall": 5.5868,
+            "memory": [
+              421.55,
+              524.43,
+              408.5
+            ],
+            "durations": [
+              2.48,
+              3.52,
+              3.44
+            ],
+            "rms": [
+              0.11866,
+              0.09604,
+              0.09901
+            ],
+            "rtf": 0.5918
+          },
+          "b2": {
+            "backend": "Candle / CPU / Q8_0 (GGUF)",
+            "load": 0.0007,
+            "scenes": [
+              1.8069,
+              3.5681,
+              5.7352
+            ],
+            "wall": 5.7352,
+            "memory": [
+              422.75,
+              524.43,
+              408.42
+            ],
+            "durations": [
+              2.56,
+              2.96,
+              3.44
+            ],
+            "rms": [
+              0.09393,
+              0.0923,
+              0.09355
+            ],
+            "rtf": 0.6401
+          },
+          "stream": {
+            "backend": "Candle / CPU / Q8_0 (GGUF)",
+            "load": 0.0009,
+            "ttfa": 0.5473,
+            "scenes": [
+              1.6438
+            ],
+            "wall": 1.6438,
+            "memory": [
+              420.94,
+              524.43,
+              407.84
+            ],
+            "durations": [
+              2.48
+            ],
+            "rms": [
+              0.11866
+            ],
+            "rtf": 0.6628
+          },
+          "unload": [
+            {
+              "event": "unloaded",
+              "id": "end",
+              "unloaded": true
+            },
+            {
+              "event": "complete",
+              "id": "end"
+            }
+          ],
+          "after": [
+            35.83,
+            524.43,
+            24.09
+          ]
+        }
+      ]
+    },
+    "ort": {
+      "summary": {
+        "cold_s": 4.5849,
+        "warm_batch_s": 11.6933,
+        "peak_MiB": 1268.7,
+        "aggregate_RTF": 0.62167,
+        "wall_s": 34.6643,
+        "audio_s": 55.76,
+        "ttfa_s": 0.3118,
+        "loaded_s": 3.6093,
+        "unloaded_MiB": 69.05
+      },
+      "rounds": [
+        {
+          "cold": {
+            "backend": "ONNX / CPU / FP32",
+            "load": 3.6093,
+            "scenes": [
+              4.6894
+            ],
+            "wall": 4.6895,
+            "memory": [
+              1082.75,
+              1082.75,
+              1077.41
+            ],
+            "durations": [
+              1.68
+            ],
+            "rms": [
+              0.08914
+            ],
+            "rtf": 2.7913
+          },
+          "b1": {
+            "backend": "ONNX / CPU / FP32",
+            "load": 0.0009,
+            "scenes": [
+              1.6107,
+              3.7617,
+              6.1021
+            ],
+            "wall": 6.1021,
+            "memory": [
+              1193.17,
+              1193.17,
+              1178.51
+            ],
+            "durations": [
+              2.56,
+              3.28,
+              3.52
+            ],
+            "rms": [
+              0.10478,
+              0.11514,
+              0.10973
+            ],
+            "rtf": 0.6519
+          },
+          "b2": {
+            "backend": "ONNX / CPU / FP32",
+            "load": 0.0011,
+            "scenes": [
+              1.5304,
+              3.3646,
+              5.5911
+            ],
+            "wall": 5.5912,
+            "memory": [
+              1279.74,
+              1279.74,
+              1311.97
+            ],
+            "durations": [
+              2.64,
+              2.96,
+              3.52
+            ],
+            "rms": [
+              0.10934,
+              0.10107,
+              0.09125
+            ],
+            "rtf": 0.6131
+          },
+          "stream": {
+            "backend": "ONNX / CPU / FP32",
+            "load": 0.0008,
+            "ttfa": 0.3376,
+            "scenes": [
+              1.7674
+            ],
+            "wall": 1.7674,
+            "memory": [
+              1400.54,
+              1400.54,
+              1449.34
+            ],
+            "durations": [
+              2.56
+            ],
+            "rms": [
+              0.10478
+            ],
+            "rtf": 0.6904
+          },
+          "unload": [
+            {
+              "event": "unloaded",
+              "id": "end",
+              "unloaded": true
+            },
+            {
+              "event": "complete",
+              "id": "end"
+            }
+          ],
+          "after": [
+            69.05,
+            1400.55,
+            48.53
+          ]
+        },
+        {
+          "cold": {
+            "backend": "ONNX / CPU / FP32",
+            "load": 3.6151,
+            "scenes": [
+              4.5666
+            ],
+            "wall": 4.5666,
+            "memory": [
+              1081.54,
+              1081.54,
+              1078.15
+            ],
+            "durations": [
+              1.6
+            ],
+            "rms": [
+              0.11436
+            ],
+            "rtf": 2.8541
+          },
+          "b1": {
+            "backend": "ONNX / CPU / FP32",
+            "load": 0.0008,
+            "scenes": [
+              1.5341,
+              3.4633,
+              5.4579
+            ],
+            "wall": 5.4579,
+            "memory": [
+              1248.69,
+              1248.69,
+              1311.55
+            ],
+            "durations": [
+              2.64,
+              3.36,
+              3.36
+            ],
+            "rms": [
+              0.11622,
+              0.09902,
+              0.10296
+            ],
+            "rtf": 0.5831
+          },
+          "b2": {
+            "backend": "ONNX / CPU / FP32",
+            "load": 0.0008,
+            "scenes": [
+              1.5758,
+              3.396,
+              5.586
+            ],
+            "wall": 5.586,
+            "memory": [
+              1268.7,
+              1268.7,
+              1312.34
+            ],
+            "durations": [
+              2.72,
+              3.04,
+              3.52
+            ],
+            "rms": [
+              0.10497,
+              0.11072,
+              0.10024
+            ],
+            "rtf": 0.6019
+          },
+          "stream": {
+            "backend": "ONNX / CPU / FP32",
+            "load": 0.0008,
+            "ttfa": 0.3118,
+            "scenes": [
+              1.8927
+            ],
+            "wall": 1.8927,
+            "memory": [
+              1391.88,
+              1391.88,
+              1449.21
+            ],
+            "durations": [
+              2.64
+            ],
+            "rms": [
+              0.11622
+            ],
+            "rtf": 0.7169
+          },
+          "unload": [
+            {
+              "event": "unloaded",
+              "id": "end",
+              "unloaded": true
+            },
+            {
+              "event": "complete",
+              "id": "end"
+            }
+          ],
+          "after": [
+            68.38,
+            1391.88,
+            46.39
+          ]
+        },
+        {
+          "cold": {
+            "backend": "ONNX / CPU / FP32",
+            "load": 3.5666,
+            "scenes": [
+              4.5849
+            ],
+            "wall": 4.5849,
+            "memory": [
+              1084.34,
+              1084.34,
+              1078.98
+            ],
+            "durations": [
+              1.68
+            ],
+            "rms": [
+              0.11901
+            ],
+            "rtf": 2.7291
+          },
+          "b1": {
+            "backend": "ONNX / CPU / FP32",
+            "load": 0.0008,
+            "scenes": [
+              1.5033,
+              3.6659,
+              6.0464
+            ],
+            "wall": 6.0464,
+            "memory": [
+              1195.23,
+              1195.23,
+              1180.45
+            ],
+            "durations": [
+              2.48,
+              3.36,
+              3.6
+            ],
+            "rms": [
+              0.10252,
+              0.10673,
+              0.10411
+            ],
+            "rtf": 0.6405
+          },
+          "b2": {
+            "backend": "ONNX / CPU / FP32",
+            "load": 0.0008,
+            "scenes": [
+              1.7125,
+              3.6071,
+              5.8807
+            ],
+            "wall": 5.8807,
+            "memory": [
+              1197.39,
+              1197.39,
+              1181.65
+            ],
+            "durations": [
+              2.72,
+              3.04,
+              3.44
+            ],
+            "rms": [
+              0.10472,
+              0.10035,
+              0.09329
+            ],
+            "rtf": 0.6392
+          },
+          "stream": {
+            "backend": "ONNX / CPU / FP32",
+            "load": 0.0008,
+            "ttfa": 0.2896,
+            "scenes": [
+              1.5989
+            ],
+            "wall": 1.5989,
+            "memory": [
+              1317.66,
+              1317.66,
+              1318.52
+            ],
+            "durations": [
+              2.48
+            ],
+            "rms": [
+              0.10252
+            ],
+            "rtf": 0.6447
+          },
+          "unload": [
+            {
+              "event": "unloaded",
+              "id": "end",
+              "unloaded": true
+            },
+            {
+              "event": "complete",
+              "id": "end"
+            }
+          ],
+          "after": [
+            69.07,
+            1317.66,
+            50.77
+          ]
+        }
+      ]
+    },
+    "base": {
+      "summary": {
+        "cold_s": 2.7922,
+        "warm_batch_s": 21.0558,
+        "peak_MiB": 1224.8,
+        "aggregate_RTF": 1.07245,
+        "wall_s": 62.2021,
+        "audio_s": 58.0,
+        "ttfa_s": 0.4615,
+        "loaded_s": 0.8442,
+        "unloaded_MiB": 35.08
+      },
+      "rounds": [
+        {
+          "cold": {
+            "backend": "Candle / CPU / FP32",
+            "load": 1.1689,
+            "scenes": [
+              3.1594
+            ],
+            "wall": 3.1594,
+            "memory": [
+              1152.36,
+              1186.23,
+              1143.05
+            ],
+            "durations": [
+              1.6
+            ],
+            "rms": [
+              0.09746
+            ],
+            "rtf": 1.9746
+          },
+          "b1": {
+            "backend": "Candle / CPU / FP32",
+            "load": 0.0007,
+            "scenes": [
+              2.872,
+              6.2826,
+              10.8369
+            ],
+            "wall": 10.8369,
+            "memory": [
+              1153.57,
+              1223.06,
+              1140.95
+            ],
+            "durations": [
+              2.56,
+              3.2,
+              3.68
+            ],
+            "rms": [
+              0.09959,
+              0.10908,
+              0.10061
+            ],
+            "rtf": 1.148
+          },
+          "b2": {
+            "backend": "Candle / CPU / FP32",
+            "load": 0.0008,
+            "scenes": [
+              3.1734,
+              6.4419,
+              10.5153
+            ],
+            "wall": 10.5153,
+            "memory": [
+              1155.17,
+              1223.48,
+              1142.23
+            ],
+            "durations": [
+              2.88,
+              3.12,
+              3.52
+            ],
+            "rms": [
+              0.09838,
+              0.08979,
+              0.09585
+            ],
+            "rtf": 1.1045
+          },
+          "stream": {
+            "backend": "Candle / CPU / FP32",
+            "load": 0.001,
+            "ttfa": 0.4615,
+            "scenes": [
+              2.7328
+            ],
+            "wall": 2.7328,
+            "memory": [
+              1160.44,
+              1223.48,
+              1149.55
+            ],
+            "durations": [
+              2.56
+            ],
+            "rms": [
+              0.09959
+            ],
+            "rtf": 1.0675
+          },
+          "unload": [
+            {
+              "event": "unloaded",
+              "id": "end",
+              "unloaded": true
+            },
+            {
+              "event": "complete",
+              "id": "end"
+            }
+          ],
+          "after": [
+            35.08,
+            1223.48,
+            23.24
+          ]
+        },
+        {
+          "cold": {
+            "backend": "Candle / CPU / FP32",
+            "load": 0.8442,
+            "scenes": [
+              2.648
+            ],
+            "wall": 2.648,
+            "memory": [
+              1152.64,
+              1188.36,
+              1143.07
+            ],
+            "durations": [
+              1.68
+            ],
+            "rms": [
+              0.11384
+            ],
+            "rtf": 1.5762
+          },
+          "b1": {
+            "backend": "Candle / CPU / FP32",
+            "load": 0.0007,
+            "scenes": [
+              2.6707,
+              6.1979,
+              9.6361
+            ],
+            "wall": 9.6362,
+            "memory": [
+              1153.16,
+              1223.92,
+              1140.52
+            ],
+            "durations": [
+              2.56,
+              3.52,
+              3.44
+            ],
+            "rms": [
+              0.10323,
+              0.103,
+              0.10875
+            ],
+            "rtf": 1.0122
+          },
+          "b2": {
+            "backend": "Candle / CPU / FP32",
+            "load": 0.0009,
+            "scenes": [
+              2.7966,
+              6.1807,
+              10.1579
+            ],
+            "wall": 10.1579,
+            "memory": [
+              1155.27,
+              1224.8,
+              1142.49
+            ],
+            "durations": [
+              2.8,
+              3.2,
+              3.92
+            ],
+            "rms": [
+              0.10648,
+              0.10451,
+              0.10037
+            ],
+            "rtf": 1.024
+          },
+          "stream": {
+            "backend": "Candle / CPU / FP32",
+            "load": 0.0007,
+            "ttfa": 0.4456,
+            "scenes": [
+              2.6238
+            ],
+            "wall": 2.6239,
+            "memory": [
+              1152.77,
+              1224.8,
+              1139.93
+            ],
+            "durations": [
+              2.56
+            ],
+            "rms": [
+              0.10323
+            ],
+            "rtf": 1.0249
+          },
+          "unload": [
+            {
+              "event": "unloaded",
+              "id": "end",
+              "unloaded": true
+            },
+            {
+              "event": "complete",
+              "id": "end"
+            }
+          ],
+          "after": [
+            34.83,
+            1224.8,
+            21.99
+          ]
+        },
+        {
+          "cold": {
+            "backend": "Candle / CPU / FP32",
+            "load": 0.8365,
+            "scenes": [
+              2.7921
+            ],
+            "wall": 2.7922,
+            "memory": [
+              1151.35,
+              1189.78,
+              1140.88
+            ],
+            "durations": [
+              1.68
+            ],
+            "rms": [
+              0.1054
+            ],
+            "rtf": 1.662
+          },
+          "b1": {
+            "backend": "Candle / CPU / FP32",
+            "load": 0.0012,
+            "scenes": [
+              2.8336,
+              6.818,
+              10.7265
+            ],
+            "wall": 10.7265,
+            "memory": [
+              1154.04,
+              1224.15,
+              1142.06
+            ],
+            "durations": [
+              2.64,
+              3.6,
+              3.76
+            ],
+            "rms": [
+              0.10418,
+              0.10793,
+              0.10371
+            ],
+            "rtf": 1.0726
+          },
+          "b2": {
+            "backend": "Candle / CPU / FP32",
+            "load": 0.0008,
+            "scenes": [
+              2.7682,
+              6.3029,
+              10.3293
+            ],
+            "wall": 10.3293,
+            "memory": [
+              1156.82,
+              1225.54,
+              1145.21
+            ],
+            "durations": [
+              2.72,
+              3.2,
+              3.68
+            ],
+            "rms": [
+              0.09678,
+              0.09554,
+              0.10736
+            ],
+            "rtf": 1.076
+          },
+          "stream": {
+            "backend": "Candle / CPU / FP32",
+            "load": 0.0007,
+            "ttfa": 0.4651,
+            "scenes": [
+              2.959
+            ],
+            "wall": 2.959,
+            "memory": [
+              1154.68,
+              1225.54,
+              1142.7
+            ],
+            "durations": [
+              2.64
+            ],
+            "rms": [
+              0.10418
+            ],
+            "rtf": 1.1208
+          },
+          "unload": [
+            {
+              "event": "unloaded",
+              "id": "end",
+              "unloaded": true
+            },
+            {
+              "event": "complete",
+              "id": "end"
+            }
+          ],
+          "after": [
+            35.2,
+            1225.54,
+            22.24
+          ]
+        }
+      ]
+    }
+  },
+  "sdk_387_stream_direct": {
+    "columns": [
+      "first_s",
+      "total_s",
+      "audio_s",
+      "chunks"
+    ],
+    "rows": [
+      [
+        0.2556228000030387,
+        1.385558400012087,
+        2.48,
+        6
+      ],
+      [
+        0.23057339998194948,
+        1.480954999977257,
+        2.56,
+        6
+      ],
+      [
+        0.2861123000038788,
+        1.4525487999781035,
+        2.64,
+        6
+      ]
+    ],
+    "note": "Same first sentence, already loaded, SDK in process without stdio or playback."
+  },
+  "story": {
+    "voice": "Hải Đăng",
+    "rust_seed_per_request": 42,
+    "request_sizes": {
+      "q8": [
+        60,
+        1
+      ],
+      "colin": [
+        61
+      ]
+    },
+    "order": [
+      "q8",
+      "colin"
+    ],
+    "segments": [
+      "Sáng thứ bảy, tôi về thăm xóm cũ bên sông.",
+      "Bến đò trước nhà bà ngoại đã đổi thay nhiều.",
+      "Con đường đất ngày xưa giờ được tráng xi măng.",
+      "Mấy hàng quán ven bờ vẫn chưa mở cửa.",
+      "Tôi để chiếc ba lô xuống cạnh gốc bàng.",
+      "Từ phía bên kia, một con thuyền nhỏ rẽ sóng.",
+      "Người chèo thuyền đội chiếc nón lá đã ngả màu.",
+      "Đó là bác Tư, người hàng xóm của bà.",
+      "Bác nhìn tôi một lúc rồi bật cười.",
+      "Cháu về tìm chiếc hộp gỗ phải không?",
+      "Tôi ngạc nhiên vì chưa hề kể với bác.",
+      "Bác Tư tháo dây, buộc thuyền vào chiếc cọc tre.",
+      "Bà cháu dặn bác giữ chìa khóa từ mùa hè trước.",
+      "Bác lấy trong túi áo ra một chiếc chìa nhỏ.",
+      "Ở đầu chìa còn buộc sợi chỉ màu xanh.",
+      "Tôi nhận ra ngay nét chữ trên mảnh giấy.",
+      "Bà nhắc tôi nhớ tưới cây trước khi đi.",
+      "Tôi cảm ơn bác rồi bước lên con dốc.",
+      "Mùi hoa cau thoang thoảng trong làn gió sớm.",
+      "Cánh cổng sắt khẽ kêu khi tôi đẩy vào.",
+      "Giàn mướp sau nhà đã bò qua mái bếp.",
+      "Dưới sân, con mèo mướp nằm phơi nắng.",
+      "Nghe tiếng động, nó ngẩng đầu nhìn tôi.",
+      "Tôi cúi xuống gọi nó bằng cái tên cũ.",
+      "Nó chạy lại, dụi đầu vào chân tôi.",
+      "Căn nhà mát rượi dù ngoài sân đã nắng.",
+      "Bên cửa sổ vẫn còn chiếc bàn may của bà.",
+      "Tôi kéo ngăn bàn ra và tìm thấy một cuốn sổ.",
+      "Những trang đầu ghi tiền chợ của từng ngày.",
+      "Ở giữa cuốn sổ là một tấm ảnh đen trắng.",
+      "Trong ảnh, mẹ đang đứng trước một hiệu sách nhỏ.",
+      "Phía sau lưng mẹ là tấm biển bằng gỗ.",
+      "Tôi nhớ mình từng thấy tấm biển này trên gác.",
+      "Chiếc cầu thang hẹp dẫn lên căn phòng áp mái.",
+      "Ánh sáng lọt qua khe cửa thành từng vệt mỏng.",
+      "Tôi tìm thấy chiếc hộp dưới chân chiếc giường tre.",
+      "Nắp hộp có khắc hình một con cá chép.",
+      "Chiếc chìa nhỏ vừa khít với ổ khóa.",
+      "Tôi cứ tưởng bên trong là những bức thư.",
+      "Thế mà cả hộp chỉ toàn những cuộn băng cũ.",
+      "Mỗi cuộn đều có một mảnh giấy ghi ngày tháng.",
+      "Tôi chọn cuộn băng ghi tên mình rồi xuống nhà.",
+      "Chiếc máy cát xét vẫn nằm trên kệ sách.",
+      "May sao bác Tư vừa mang sang mấy viên pin.",
+      "Tôi lắp pin vào máy và nhấn nút phát.",
+      "Một tiếng rè rất khẽ vang lên giữa gian nhà.",
+      "Rồi tôi nghe thấy giọng mình khi còn bé.",
+      "Tôi đang tập đọc bài thơ về một con thuyền.",
+      "Cứ đến câu cuối là tôi lại quên lời.",
+      "Bà ngồi bên cạnh, kiên nhẫn nhắc từng chữ.",
+      "Bác Tư đặt chén trà xuống rồi nhìn ra sân.",
+      "Tôi lật mặt sau của cuộn băng đầu tiên.",
+      "Lần này là giọng mẹ kể chuyện ngày đi học.",
+      "Ngoài ngõ, tiếng rao bánh mì mỗi lúc một gần.",
+      "Tôi chợt nhận ra mình đã ngồi đây suốt buổi sáng.",
+      "Trước khi về, tôi xếp những cuộn băng vào túi.",
+      "Tôi lấy chiếc bình nhôm vẫn treo cạnh bể nước.",
+      "Từng giọt nước lăn trên lá rồi rơi xuống đất.",
+      "Tôi khóa cửa và gửi lại chìa cho bác Tư.",
+      "Chiều hôm ấy, chuyến đò về chỉ có mình tôi.",
+      "Trong ba lô, cả một mùa hè đang đợi được nghe lại."
+    ],
+    "results": {
+      "colin": {
+        "wall_s": 69.1774,
+        "duration_s": 130.48,
+        "RTF": 0.53018,
+        "segments": 61,
+        "measures": {
+          "cold": {
+            "wall": 3.6041,
+            "memory": [
+              1230.73,
+              1247.48,
+              1868.39
+            ],
+            "durations": [
+              1.68
+            ],
+            "rms": [
+              0.10461
+            ],
+            "rtf": 2.1453
+          },
+          "all": {
+            "wall": 69.1774,
+            "memory": [
+              1374.82,
+              1422.76,
+              2000.87
+            ],
+            "durations": [
+              2.48,
+              2.16,
+              2.32,
+              2.0,
+              1.84,
+              2.4,
+              2.24,
+              2.08,
+              1.84,
+              1.76,
+              1.92,
+              2.56,
+              2.56,
+              2.08,
+              2.08,
+              1.92,
+              2.0,
+              2.08,
+              2.24,
+              2.0,
+              1.84,
+              2.16,
+              2.08,
+              2.08,
+              2.08,
+              1.92,
+              2.16,
+              2.32,
+              1.92,
+              2.16,
+              2.24,
+              1.92,
+              2.24,
+              2.0,
+              2.32,
+              2.16,
+              2.08,
+              1.84,
+              2.08,
+              2.16,
+              2.24,
+              2.16,
+              2.0,
+              2.24,
+              1.84,
+              2.32,
+              2.08,
+              2.08,
+              2.16,
+              2.24,
+              2.32,
+              1.92,
+              2.08,
+              2.48,
+              2.32,
+              2.4,
+              2.08,
+              2.16,
+              2.24,
+              2.32,
+              2.48
+            ],
+            "rms": [
+              0.12012,
+              0.10234,
+              0.10928,
+              0.10333,
+              0.11091,
+              0.10092,
+              0.10889,
+              0.12921,
+              0.11133,
+              0.10315,
+              0.10652,
+              0.10831,
+              0.10789,
+              0.09854,
+              0.0925,
+              0.10246,
+              0.10657,
+              0.09947,
+              0.10336,
+              0.09864,
+              0.09963,
+              0.09547,
+              0.09891,
+              0.11341,
+              0.08704,
+              0.0975,
+              0.09181,
+              0.10519,
+              0.09855,
+              0.10391,
+              0.09743,
+              0.10097,
+              0.11195,
+              0.09988,
+              0.11189,
+              0.1087,
+              0.10538,
+              0.11014,
+              0.09109,
+              0.12043,
+              0.10892,
+              0.10689,
+              0.10728,
+              0.11257,
+              0.11313,
+              0.10256,
+              0.10263,
+              0.10668,
+              0.11228,
+              0.10001,
+              0.10482,
+              0.11428,
+              0.10708,
+              0.10462,
+              0.10133,
+              0.09277,
+              0.10913,
+              0.10321,
+              0.10553,
+              0.11236,
+              0.10133
+            ],
+            "rtf": 0.5302
+          }
+        }
+      },
+      "q8": {
+        "wall_s": 71.6632,
+        "duration_s": 131.2,
+        "RTF": 0.54621,
+        "segments": 61,
+        "measures": {
+          "cold": {
+            "backend": "Candle / CPU / Q8_0 (GGUF)",
+            "load": 0.3155,
+            "scenes": [
+              1.3545
+            ],
+            "wall": 1.3545,
+            "memory": [
+              416.64,
+              524.29,
+              404.14
+            ],
+            "durations": [
+              1.68
+            ],
+            "rms": [
+              0.11546
+            ],
+            "rtf": 0.8062
+          },
+          "part1": {
+            "backend": "Candle / CPU / Q8_0 (GGUF)",
+            "load": 0.0008,
+            "scenes": [
+              1.4539,
+              2.761,
+              4.0243,
+              5.0726,
+              6.2019,
+              7.4879,
+              8.6746,
+              9.8467,
+              10.8499,
+              11.8283,
+              12.8345,
+              14.2428,
+              15.5406,
+              16.8061,
+              17.9053,
+              18.9383,
+              19.9553,
+              21.079,
+              22.2063,
+              23.2575,
+              24.3257,
+              25.3996,
+              26.4824,
+              27.5795,
+              28.7213,
+              29.9116,
+              31.0155,
+              32.3091,
+              33.2926,
+              34.4438,
+              35.6926,
+              36.8478,
+              37.9109,
+              39.0455,
+              40.2291,
+              41.4502,
+              42.5067,
+              43.4138,
+              44.4494,
+              45.5767,
+              46.7101,
+              47.943,
+              49.0557,
+              50.23,
+              51.3292,
+              52.6425,
+              53.8187,
+              55.0709,
+              56.272,
+              57.5682,
+              58.8919,
+              60.0523,
+              61.2014,
+              62.6747,
+              64.1887,
+              65.5489,
+              66.7303,
+              67.9795,
+              69.1114,
+              70.296
+            ],
+            "wall": 70.2961,
+            "memory": [
+              424.33,
+              524.29,
+              408.47
+            ],
+            "durations": [
+              2.64,
+              2.32,
+              2.16,
+              1.92,
+              1.92,
+              2.4,
+              2.16,
+              2.24,
+              1.84,
+              1.76,
+              1.84,
+              2.64,
+              2.48,
+              2.32,
+              2.0,
+              1.92,
+              1.84,
+              2.08,
+              2.16,
+              2.0,
+              2.0,
+              2.0,
+              2.08,
+              2.08,
+              2.08,
+              2.16,
+              2.08,
+              2.48,
+              1.84,
+              2.16,
+              2.4,
+              2.24,
+              1.92,
+              2.16,
+              2.24,
+              2.32,
+              2.0,
+              1.68,
+              1.92,
+              2.16,
+              2.16,
+              2.32,
+              2.16,
+              2.16,
+              2.08,
+              2.32,
+              2.0,
+              2.0,
+              1.92,
+              2.32,
+              2.24,
+              2.16,
+              2.08,
+              2.56,
+              2.56,
+              2.48,
+              2.16,
+              2.24,
+              2.0,
+              2.16
+            ],
+            "rms": [
+              0.11293,
+              0.1054,
+              0.10284,
+              0.10349,
+              0.11021,
+              0.10025,
+              0.10353,
+              0.1146,
+              0.10876,
+              0.11227,
+              0.09782,
+              0.11132,
+              0.09835,
+              0.10862,
+              0.10474,
+              0.09508,
+              0.10158,
+              0.10624,
+              0.11315,
+              0.09174,
+              0.11046,
+              0.10916,
+              0.10259,
+              0.10623,
+              0.10353,
+              0.09619,
+              0.10511,
+              0.10267,
+              0.10455,
+              0.10071,
+              0.10461,
+              0.09619,
+              0.11017,
+              0.10295,
+              0.10965,
+              0.11078,
+              0.09809,
+              0.11035,
+              0.10317,
+              0.10323,
+              0.10913,
+              0.11079,
+              0.10236,
+              0.09788,
+              0.10802,
+              0.11436,
+              0.10492,
+              0.10756,
+              0.11961,
+              0.10089,
+              0.1111,
+              0.11644,
+              0.11115,
+              0.1103,
+              0.1048,
+              0.10324,
+              0.10627,
+              0.10611,
+              0.12783,
+              0.11421
+            ],
+            "rtf": 0.5461
+          },
+          "part2": {
+            "backend": "Candle / CPU / Q8_0 (GGUF)",
+            "load": 0.0011,
+            "scenes": [
+              1.3671
+            ],
+            "wall": 1.3671,
+            "memory": [
+              425.26,
+              524.29,
+              409.6
+            ],
+            "durations": [
+              2.48
+            ],
+            "rms": [
+              0.11154
+            ],
+            "rtf": 0.5513
+          }
+        }
+      }
+    }
+  },
+  "ngoc_huyen": {
+    "model": "Q8",
+    "seed": 42,
+    "text": "Đêm qua, trời đổ mưa rất to. Sáng nay, dòng sông lại hiền hòa như cũ.",
+    "wav_sha256": {
+      "release": "9d457b84f66889f0852abdf0bb1d928af1600640da9c149300c52da9573a0388",
+      "release_reloaded": "9d457b84f66889f0852abdf0bb1d928af1600640da9c149300c52da9573a0388",
+      "387": "5a44b5ea7bbf6a7812de36e010460a01c0fa06af767aefba902411e3da802108"
+    }
+  }
+}

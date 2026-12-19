@@ -321,6 +321,19 @@ function Build-Worker {
     }
 }
 
+function Copy-VieNeuRustRuntime {
+    # No Python environment. GGUF is copied separately by -IncludeWorkerCaches.
+    $relative = "engines\vieneu_rust_worker\native\bin\0.2.0"
+    $source = Join-Path $ProjectRoot $relative
+    if (!(Test-Path -LiteralPath $source)) { return }
+    $target = Join-Path $PortableRoot $relative
+    foreach ($entry in @("vieneu.exe", "LICENSE", "assets\voices_v3_turbo.json", "models\sea_g2p.bin")) {
+        $dest = Join-Path $target $entry
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+        Copy-Item -LiteralPath (Join-Path $source $entry) -Destination $dest -ErrorAction Stop
+    }
+}
+
 function Copy-HfCacheRepo {
     param([Parameter(Mandatory = $true)][string]$RepoDirName)
     $source = Join-Path $ProjectRoot ".hf_cache\hub\$RepoDirName"
@@ -374,6 +387,9 @@ Copy-MainRuntime
 Build-Worker -Name "vieneu_worker"
 Build-Worker -Name "vieneu_v3_worker"
 Build-Worker -Name "vieneu_v3_387_worker"
+if ($IncludeEngineEnvs) {
+    Copy-VieNeuRustRuntime
+}
 Build-Worker -Name "qwen_worker"
 Build-Worker -Name "valtec_worker"
 Build-Worker -Name "zerotts_worker"

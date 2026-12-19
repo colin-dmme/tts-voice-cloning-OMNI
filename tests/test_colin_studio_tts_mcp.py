@@ -111,6 +111,29 @@ except ImportError:  # The MCP dependency is an optional project extra.
 
 @unittest.skipIf(Client is None, "Install the mcp project extra")
 class McpProtocolTests(unittest.IsolatedAsyncioTestCase):
+    async def test_rust_q8_contract_keeps_legacy_choices_separate(self) -> None:
+        async with Client(mcp) as client:
+            model_id = "vieneu_v3_turbo_rust_q8"
+            result = await client.call_tool("get_generation_contract", {"model_id": model_id})
+            data = result.structured_content
+            self.assertEqual(data["form"]["voice_modes"], ["fixed"])
+            self.assertEqual(data["form"]["default_fixed_voice_id"], "Hải Đăng")
+            self.assertEqual(data["runtime_targets"], ["auto", "cpu"])
+            self.assertEqual(data["sampling_limits"], {
+                "temperature": {"min": 0.1, "max": 1.5, "default": 0.8},
+                "top_k": {"min": 1, "max": 100, "default": 25},
+            })
+            voices = await client.call_tool("list_voices", {"model_id": model_id})
+            ids = {item["voice_id"] for item in voices.structured_content["voices"]}
+            self.assertEqual(len(ids), 25)
+            self.assertEqual(ids, {item["voice_id"] for item in data["fixed_voices"]})
+            self.assertIn("Ngọc Huyền", ids)
+            self.assertNotIn("Minh Quân", ids)
+            for legacy_id in ("vieneu_v3_turbo", "vieneu_v3_turbo_387"):
+                legacy = await client.call_tool("get_generation_contract", {"model_id": legacy_id})
+                self.assertNotIn("sampling_limits", legacy.structured_content)
+                self.assertIn("profile", legacy.structured_content["form"]["voice_modes"])
+
     async def test_tools_are_discoverable_and_health_is_callable(self) -> None:
         async with Client(mcp) as client:
             tools = await client.list_tools()

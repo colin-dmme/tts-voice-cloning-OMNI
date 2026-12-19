@@ -8,6 +8,7 @@ from pathlib import Path
 
 from omni_tts_core.model_registry import ModelSpec
 from omni_tts_core.paths import PROJECT_ROOT, project_path
+from omni_tts_core import vieneu_rust
 from omni_tts_core.worker_installation import (
     is_worker_installed,
     portable_python_path,
@@ -76,6 +77,8 @@ class ProviderDeviceInfo:
 
     @property
     def device_label(self) -> str:
+        if self.worker_name == vieneu_rust.WORKER and self.installed:
+            return "CPU / Candle Q8"
         if self.cuda_available:
             suffix = f", {self.total_vram_mb} MB VRAM" if self.total_vram_mb else ""
             return f"CUDA - {self.device_name}{suffix}".strip()
@@ -106,6 +109,13 @@ class RuntimeDeviceDetector:
         self._cache.clear()
 
     def _detect(self, provider: str, *, worker_name: str | None = None) -> ProviderDeviceInfo:
+        if worker_name == vieneu_rust.WORKER:
+            return ProviderDeviceInfo(
+                provider=provider, worker_name=worker_name,
+                installed=is_worker_installed(worker_name),
+                runtime_version=vieneu_rust.VERSION,
+                message="VieNeu Rust Q8 chạy trên CPU cục bộ, Windows x64.",
+            )
         if provider == "omnivoice":
             return _probe_current_python(provider)
         if provider == "vieneu":

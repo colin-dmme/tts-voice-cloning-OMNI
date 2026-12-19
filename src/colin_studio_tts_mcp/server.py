@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from omni_tts_core.fixed_voices import matches_voice
-
 import hashlib
 import logging
 import sys
@@ -15,7 +13,9 @@ from typing import Any, Literal
 import soundfile as sf
 from mcp.server import MCPServer
 
+from omni_tts_core import vieneu_rust
 from omni_tts_core.chapter_music import ChapterMusicLibrary
+from omni_tts_core.fixed_voices import matches_voice
 from omni_tts_core.chapter_music import (
     preview_chapter_music as render_chapter_music_preview,
 )
@@ -41,6 +41,8 @@ mcp = MCPServer(
         "Điều khiển Colin TTS Studio cục bộ. Hãy gọi list_models và "
         "get_generation_contract trước khi tạo giọng. Các lệnh tạo giọng chạy "
         "nền; dùng get_job để theo dõi. "
+        "Với truyện đang làm, giữ model_id và voice_id của lượt đã lưu. "
+        "Chỉ dùng VieNeu Rust Q8 khi được chọn, với giọng cố định trên CPU Windows x64. "
         "Audio tiếng Việt/tiếng Anh dùng cho video, phụ đề hay dựng: mặc định đặt "
         "output.create_srt=true và output.srt_granularity='syllable' (thêm .syllables.srt "
         "và .timing.json, mốc từng tiếng/từ, mỗi file một bộ ở mode split), không cần hỏi "
@@ -101,12 +103,26 @@ def list_models(
 
 @mcp.tool()
 def get_generation_contract(model_id: str) -> dict[str, Any]:
-    """Đọc capability, form động và giọng cố định của model từ core."""
+    """Đọc khả năng và giọng của model. Với Rust Q8, xem runtime_targets và sampling_limits cho generation.advanced."""
     service = runtime.controller.service
     descriptor = service.generation_form_descriptor(model_id)
     policy = runtime.controller.control_policy(model_id)
     samples = service.fixed_voice_info(model_id)
+    limits = {}
+    if model_id == vieneu_rust.MODEL_ID:
+        limits["runtime_targets"] = [value for _, value in policy.device_targets]
+        limits["sampling_limits"] = {
+            "temperature": {
+                "min": 0.1, "max": vieneu_rust.MAX_TEMPERATURE,
+                "default": service.default_vieneu_temperature(model_id),
+            },
+            "top_k": {
+                "min": 1, "max": vieneu_rust.MAX_TOP_K,
+                "default": service.default_vieneu_top_k(model_id),
+            },
+        }
     return {
+        **limits,
         "model_id": model_id,
         "provider": service.model_provider(model_id),
         "capabilities": service.model_capabilities(model_id).model_dump(mode="json"),

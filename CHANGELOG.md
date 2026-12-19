@@ -3,6 +3,15 @@
 Tất cả thay đổi đáng chú ý của Colin TTS Studio được ghi theo từng phiên bản
 trong file này. Dự án sử dụng phiên bản theo Semantic Versioning.
 
+## Chưa phát hành
+
+- Thêm [VieNeu v3 Turbo Rust Q8](README.md#vieneu-rust-q8) thử nghiệm cho Windows x64,
+  CPU cục bộ, 25 giọng cố định 48 kHz. Giữ mã model và giọng của 3.6.4 và 3.8.7.
+- Kiểm tra tệp khi cài, lưu thông số chia lô và kiểm tra dữ liệu giọng khi tiếp tục
+  lượt Q8. Gỡ GGUF Q8 riêng trong kho dùng chung.
+- [MCP](docs/mcp-server.md#rust-q8-mcp) trả về thiết bị, giới hạn và mặc định lấy mẫu
+  cho `vieneu_v3_turbo_rust_q8`. Kết nối lại sau khi cập nhật mã nguồn.
+
 ## [0.7.0] - 2026-12-16
 
 ### MCP

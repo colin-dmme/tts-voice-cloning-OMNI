@@ -14,6 +14,7 @@ from uuid import uuid4
 
 import psutil
 
+from omni_tts_core import vieneu_rust
 from omni_tts_core.file_queue import (
     FileQueueStore,
     path_key,
@@ -59,6 +60,8 @@ def _fixed_voice_identity(settings):
     if voice not in spec.voice_presets:
         raise OmniTtsError(f"Không tìm thấy giọng {voice} của {spec.display_name}.")
     worker = spec.runtime["worker_name"]
+    if spec.runtime.get("worker_kind") == "vieneu_rust":
+        return vieneu_rust.voice_identity(spec, voice, settings)
     if spec.provider == "zerotts":
         name = "voice.bin" if worker == "zerotts_gguf_worker" else "voice.npz"
         path = (spec.local_path / "null_voice_emb.npy" if voice == "__unconditioned__"
@@ -82,6 +85,8 @@ def _matches_inputs(saved, source, settings):
     # Preserve the original comparison for attempts saved before voice hashes.
     current = input_identity(source, settings)
     if "fixed_voice" not in saved:
+        if settings.model_id == vieneu_rust.MODEL_ID:
+            raise OmniTtsError("Lượt Rust Q8 thiếu mã kiểm tra giọng. Hãy tạo lượt mới.")
         current.pop("fixed_voice", None)
     if saved.get("fixed_voice") != current.get("fixed_voice"):
         raise OmniTtsError(

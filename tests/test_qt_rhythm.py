@@ -97,3 +97,22 @@ def test_preset_keeps_scope(panel):
     options = pacing.options()
     assert options["scope"] == "full"
     assert options["layer_ranges"]["sentence_end"] == [650, 750]
+
+
+def test_legacy_vieneu_settings_survive_switch_to_rust(panel):
+    old = {
+        "model_id": "vieneu_v3_turbo_387", "voice_source_mode": "fixed",
+        "speaker_id": "Ngọc Huyền", "runtime_target": "cpu", "tuning_enabled": True,
+        "temperature": 1.7, "top_k": 180,
+    }
+    panel.load_preferences(old)
+    before = panel.current_settings().to_snapshot()
+    panel.load_preferences(dict(old, model_id="vieneu_v3_turbo_rust_q8", temperature=0.8, top_k=25))
+    assert panel.current_settings().speaker_id == "Ngọc Huyền"
+    assert panel.vieneu_group.top_k.maximum() == 100
+    assert panel.vieneu_group.temperature.maximum() == 1.5
+    assert [value for _, value in panel._policy.device_targets] == ["auto", "cpu"]
+    panel.load_preferences(old)
+    assert panel.current_settings().to_snapshot() == before
+    assert panel.current_settings().top_k == 180
+    assert panel.current_settings().temperature == 1.7

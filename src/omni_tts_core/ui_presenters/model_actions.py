@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Mapping, Sequence
 
+from omni_tts_core import vieneu_rust
 from omni_tts_core.provider_registry import provider_descriptor
 from omni_tts_core.worker_installation import (
     provider_supports_base_install,
@@ -79,7 +80,7 @@ def build_action_policy(selected: Sequence[ModelStatus]) -> ModelActionPolicy:
         "không có tác vụ cài môi trường tự động.",
     )
     states[INSTALL_GPU] = _provider_state(
-        selected,
+        [item for item in selected if item.worker_name != vieneu_rust.WORKER],
         provider_supports_gpu_install,
         "không có bộ cài GPU/CUDA (chạy CPU hoặc ONNX).",
     )

@@ -16,6 +16,18 @@ hoặc **Gián đoạn**. Nút bị khóa sẽ có lý do ngay bên dưới.
 Lượt CPU/Colab đang chạy có thể được gắn lại để theo dõi, không tạo job trùng.
 Một lượt nhiều file sẽ tiếp tục các file còn thiếu trong cùng lượt.
 
+## Giữ đúng giọng khi tiếp tục VieNeu v3
+
+Mở **Lượt đã lưu** và kiểm tra [mã model cùng tên giọng](fixed-voice-packages.md#vieneu-v3-turbo).
+Lượt dùng 3.6.4 hoặc 3.8.7 tiếp tục bằng chính bản đó sau khi cài Rust Q8.
+Muốn so sánh Q8, tạo lượt mới và chọn thư mục kết quả riêng.
+
+Với `vieneu_v3_turbo_rust_q8`, Colin kiểm tra bộ chạy, GGUF, từ điển, danh mục giọng
+và thông số lấy mẫu. Khi bị báo thiếu hoặc sai tệp, khôi phục [đúng gói Q8](vieneu-engine.md#vieneu-v3-turbo-rust-q8).
+Giữ nguyên EPUB và thư mục kết quả để dùng lại chương đã xong. Sau lỗi hoặc gián đoạn,
+dùng **Tiếp tục** hoặc [`resume_file_run` trong MCP](mcp-server.md#rust-q8-mcp)
+khi lượt đủ điều kiện. Lượt đã hủy cần tạo lại. Q8 chỉ dùng CPU cục bộ.
+
 ## Đổi CPU khi tiếp tục (từ 0.6.8)
 
 Trong **Hàng đợi file**, chọn đúng lượt dùng **Nhóm CPU**, rồi bấm **Đổi máy CPU…**

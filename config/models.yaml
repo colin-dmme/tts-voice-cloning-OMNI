@@ -2259,6 +2259,77 @@ tts_models:
       recommend_for: "Tạo giọng đa ngôn ngữ/clone giọng trên máy anh Tùng hoặc GPU thuê ngoài"
       install_note: "Nhập URL endpoint hiện tại trong Studio và bấm Kiểm tra kết nối"
 
+  vieneu_v3_turbo_rust_q8:
+    display_name: "VieNeu v3 Turbo Rust Q8 · CPU nhẹ · Thử nghiệm"
+    provider: "vieneu"
+    model_type: "tts"
+    local_path: "engines/vieneu_rust_worker/native/bin/0.2.0"
+    hf_repo: "pnnbao-ump/VieNeu-TTS-v3-Turbo"
+    language_priority: "vi"
+    voice_input:
+      modes: ["fixed"]
+      fixed_label: "25 giọng Rust Q8"
+      fixed_tooltip: "Chỉ chọn cho lượt mới. Ngọc Huyền dùng dữ liệu khác 3.8.7."
+    capabilities:
+      supported_languages: ["vi"]
+      supports_voice_profile: false
+      supports_voice_presets: true
+      supports_reference_text: false
+    runtime:
+      worker_kind: "vieneu_rust"
+      worker_name: "vieneu_rust_worker"
+      worker_label: "VieNeu Rust 0.2.0"
+      vieneu_mode: "v3turbo"
+      hf_revision: "b5daee790bf7f94da74232259b4d8388dd2b80a7"
+      download_allow_patterns: ["gguf/vieneu-v3-turbo-q8_0.gguf"]
+      cpu_only: true
+      cpu_backend_label: "CPU Candle Q8"
+      device: "cpu"
+      threads: 8
+      temperature: 0.8
+      top_k: 25
+      repetition_window: 64
+    default_voice_preset: "Hải Đăng"
+    voice_presets:
+      "Hải Đăng": "Hải Đăng · Nam · Bắc · Tự nhiên"
+      "Thiền Tâm Đức": "Thiền Tâm Đức · Nam · Bắc · Kể chuyện"
+      "Adam bựa": "Adam bựa · Nam · Bắc · Tự nhiên"
+      "Thiện Minh": "Thiện Minh · Nam · Bắc · Kể chuyện"
+      "Quốc Tuấn": "Quốc Tuấn · Nam · Bắc · Tự nhiên"
+      "Minh Đức": "Minh Đức · Nam · Bắc · Tin tức"
+      "Phạm Tuyên": "Phạm Tuyên · Nam · Bắc · Tự nhiên"
+      "Thái Sơn": "Thái Sơn · Nam · Nam · Kể chuyện"
+      "Xuân Vĩnh": "Xuân Vĩnh · Nam · Bắc · Tự nhiên"
+      "Thanh Bình": "Thanh Bình · Nam · Bắc · Kể chuyện"
+      "Trúc Ly": "Trúc Ly · Nữ · Bắc · Tự nhiên"
+      "Ngọc Linh": "Ngọc Linh · Nữ · Bắc · Kể chuyện"
+      "Đoan Trang": "Đoan Trang · Nữ · Bắc · Tự nhiên"
+      "Mai Anh": "Mai Anh · Nữ · Bắc · Tin tức"
+      "Thục Đoan": "Thục Đoan · Nữ · Nam · Kể chuyện"
+      "Minh Triết": "Minh Triết · Nam · Nam · Tin tức"
+      "Thùy Dung": "Thùy Dung · Nữ · Nam · Tin tức"
+      "Quang Sơn": "Quang Sơn · Nam · Trung · Tự nhiên"
+      "Ngọc Trân": "Ngọc Trân · Nữ · Trung · Tự nhiên"
+      "Mỹ Duyên": "Mỹ Duyên · Nữ · Nam · Đọc truyện"
+      "Quỳnh Anh": "Quỳnh Anh · Nữ · Bắc · Đọc truyện"
+      "Đức Trí": "Đức Trí · Nam · Nam · Đọc truyện"
+      "Kim Thanh": "Kim Thanh · Nữ · Nam · Đọc truyện"
+      "Ngọc Huyền": "Ngọc Huyền · Nữ · Bắc · Bản Rust 0.2.0"
+      "Adam": "Adam · Nam · Nam · Tự nhiên"
+    notes: "Windows x64, 48 kHz, 25 giọng cố định. Giữ nguyên model và giọng đã lưu cho truyện đang làm."
+    catalog_info:
+      category: "community-cpu"
+      origin: "community"
+      family: "VieNeu"
+      variant: "Rust 0.2.0 · Q8_0"
+      variant_badge: "Q8 · Thử nghiệm"
+      source_repo: "pnnbao-ump/VieNeu-TTS-v3-Turbo"
+      risk: "test"
+      description: "Candle Q8 cục bộ cho Windows x64. Giọng Ngọc Huyền khác bản 3.8.7."
+      highlight: "25 giọng cố định · 48 kHz · CPU"
+      recommend_for: "Thử truyện mới trên máy ít RAM"
+      install_note: "Tải model để cài bộ chạy Rust và GGUF riêng, khoảng 254 MiB."
+
 support_models:
   higgs_audio_v2_tokenizer:
     display_name: "Higgs Audio V2 Tokenizer"

@@ -1,11 +1,42 @@
 # VieNeu TTS Engine — Tài liệu tích hợp & kiến trúc
 
-> **Cập nhật lần cuối:** 2026-05-15
-> **Phiên bản:** v1.2 (lora mode rewrite + 3-tier model status)
+> Cập nhật ngày 19/12/2026. Xem [cách cài và đọc thử Q8](../README.md#vieneu-rust-q8)
+> hoặc [ví dụ MCP](mcp-server.md#rust-q8-mcp). Các mục đánh số bên dưới mô tả kiến trúc Python trước đây.
 > **Liên quan:** `engines/vieneu_worker/`, `src/omni_tts_core/engines/vieneu_engine.py`, `config/models.yaml`
 > **Quyết định kỹ thuật:** đọc `docs/engineering-decisions.md` trước khi sửa model/runtime, đặc biệt phần Ngọc Huyền LoRA.
 
 ---
+
+## VieNeu v3 Turbo Rust Q8
+
+**Thử nghiệm ngày 19/12/2026 trên Windows x64.** Chọn **VieNeu v3 Turbo Rust Q8 · CPU nhẹ · Thử nghiệm**
+cho lượt mới. Giữ cặp model và giọng đã dùng cho từng bộ truyện cũ.
+Bản 3.6.4, bản 3.8.7 và các model riêng của Ngọc Huyền giữ đường chạy hiện tại.
+Preset Ngọc Huyền trong Rust có vector người nói khác 3.8.7 dù tên giống nhau.
+
+- Trong **Quản lý model**, chọn Q8 rồi **Tải model**. Colin tải riêng bộ chạy, giấy phép,
+  25 giọng, từ điển và GGUF, kiểm SHA-256 rồi thử đọc một câu. Tổng khoảng 254 MiB.
+  Nút **Cài worker** chỉ cài phần chạy. Gỡ model chỉ gỡ tệp GGUF đã định danh,
+  giữ bộ chạy và kho dùng chung. Không thay đổi nhánh mặc định trong bộ nhớ đệm Hugging Face.
+- Chọn tiếng Việt, giọng cố định, Auto hoặc CPU. Ghi WAV mono 48 kHz và dùng các tùy chọn
+  xuất của Colin. Bỏ chỉ dẫn cảm xúc trước khi đọc. Để thử một giọng, nên xuất một đoạn
+  có hội thoại và tên riêng trước khi chọn cho cả truyện.
+- Bộ chạy [Rust 0.2.0](https://github.com/vuisme/VieNeu-TTS-Rust/releases/tag/v0.2.0)
+  dùng Candle Q8 qua luồng vào và ra của tiến trình riêng. Không mở máy chủ HTTP.
+  [Danh sách tệp và mã kiểm tra](../src/omni_tts_core/vieneu_rust.py) khóa phiên bản
+  [GGUF](https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo/tree/b5daee790bf7f94da74232259b4d8388dd2b80a7/gguf),
+  từ điển và giọng. Khi có cảnh báo sai tệp, giữ bản cũ để kiểm tra và khôi phục đúng
+  gói cho model. Colin từ chối bộ giọng phụ nằm cạnh GGUF vì Rust có thể ưu tiên bộ đó.
+- [Bộ điều hợp](../src/omni_tts_core/engines/vieneu_rust_engine.py) kiểm tra trước
+  khi chạy, chia tối đa 60 phần mỗi lô và 600 ký tự mỗi phần sau chuẩn hóa.
+  Nó ghép phần dài về đúng đoạn, kiểm tra WAV và chỉ giao kết quả đầy đủ cho Colin.
+  Mỗi đoạn hoàn tất gia hạn chờ thêm 180 giây. Hủy sẽ dừng tiến trình.
+  Lượt mới ghi `rust-batches.json` trong thư mục job với nguồn giọng, thông số,
+  seed từng lô và dấu kiểm tra nội dung từng phần. Khi khôi phục, Colin kiểm tra
+  tệp gốc và thông số. EPUB chỉ dùng lại chương đã xong nếu thông tin khớp.
+- Bản portable lấy bộ chạy đã cài khi có `-IncludeEngineEnvs` và lấy GGUF trong
+  kho mặc định khi có `-IncludeWorkerCaches`. Máy khác có thể tải riêng từ giao diện.
+  Phần sau mô tả các worker Python cũ.
 
 ## 1. Bối cảnh & lý do thiết kế
 

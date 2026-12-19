@@ -98,6 +98,9 @@ def _cpu_worker_status(
 ) -> RuntimeStatus:
     ready = is_worker_installed(worker_name)
     label = worker_label_for_spec(spec)
+    rust = spec.runtime.get("worker_kind") == "vieneu_rust"
+    backend = "Candle Q8" if rust else "ONNX"
+    device = "CPU / Candle Q8" if rust else "CPU / ONNX Runtime"
     return RuntimeStatus(
         model_id=spec.model_id,
         display_name=spec.display_name,
@@ -105,9 +108,9 @@ def _cpu_worker_status(
         installed=installed,
         gpu_available=False,
         actual_device="cpu" if ready else "not-installed",
-        device_name="CPU / ONNX Runtime" if ready else "",
+        device_name=device if ready else "",
         message=(
-            f"Worker {label} đã cài; model chạy ONNX trên CPU."
+            f"Worker {label} đã cài; model chạy {backend} trên CPU."
             if ready
             else f"Worker {label} chưa cài. Bấm Cài worker/môi trường."
         ),

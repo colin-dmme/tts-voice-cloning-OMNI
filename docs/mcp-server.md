@@ -4,6 +4,9 @@
 stdio, trả về dữ liệu JSON có cấu trúc và không chứa thuật toán provider hay
 logic giao diện.
 
+Đọc [cách gọi VieNeu Rust Q8](#rust-q8-mcp) để thử một đoạn văn hoặc chương EPUB.
+Với truyện đang làm, [tiếp tục lượt đã lưu](file-queue-resume.md) để giữ phiên bản giọng.
+
 ## Kiến trúc
 
 ```text
@@ -36,8 +39,8 @@ một request MCP vẫn được ưu tiên cho riêng request đó.
 Yêu cầu Python 3.10–3.13 và `uv`.
 
 ```powershell
-uv sync --extra mcp
-uv run --frozen --extra mcp colin-studio-tts-mcp
+uv sync --frozen --inexact --extra mcp
+uv run --no-sync colin-studio-tts-mcp
 ```
 
 stdout được dành riêng cho MCP framing; log Python đi ra stderr.
@@ -66,7 +69,7 @@ Cấu hình upstream trên Windows:
 }
 ```
 
-Chạy `uv sync --extra mcp` khi cài đặt/cập nhật dependencies trước khi kết nối.
+Chạy `uv sync --frozen --inexact --extra mcp` trước khi kết nối để giữ các thư viện tùy chọn đã cài.
 Khởi chạy bằng module Python tránh giữ khóa console launcher `.exe` trên Windows
 khi nhiều phiên MCP cũ còn mở trong lúc nâng phiên bản. Nạp lại riêng upstream
 `colin-studio-tts` để thấy version và tool mới; không cần mở lại các dịch vụ khác.
@@ -80,7 +83,7 @@ Desktop Coworker sẽ công bố tool dưới dạng `tts__health`,
 |---|---|
 | `health` | Kiểm tra server, version, DB job và model đang resident |
 | `list_models` | Tìm model, lọc provider hoặc chỉ model đã cài |
-| `get_generation_contract` | Đọc capability, form động, giọng cố định, provider settings và advanced fields |
+| `get_generation_contract` | Đọc khả năng của model, nguồn giọng, giọng cố định và tham số. Rust Q8 trả thêm `runtime_targets` và `sampling_limits` |
 | `list_voices` | Liệt kê giọng cố định, Profile và voice design. Tìm mẫu ZeroTTS theo tên, giới tính và thể loại |
 | `start_text_generation` | Tạo job nền từ văn bản |
 | `start_file_generation` | Tạo job nền từ 1–100 file TXT/MD/SRT/EPUB; cấu hình sách qua `generation.epub` |
@@ -259,7 +262,7 @@ Căn chỉnh chỉ hỗ trợ VI/EN và chạy CPU, cần extra `alignment`. Mod
 vào cache cục bộ lần đầu; audio không được upload. Độ phân giải phụ thuộc model,
 không cam kết chính xác 1 ms. Xem [hướng dẫn và ví dụ MCP](syllable-subtitles.md).
 
-MCP không hardcode tham số riêng của provider. Ví dụ với
+Tham số nâng cao phụ thuộc vào model. Ví dụ với
 `zerotts_202m_gguf_q8_0`, hãy đọc `provider_settings` từ
 `get_generation_contract`, rồi gửi các giá trị cần đổi trong
 `generation.provider_options`:
@@ -301,14 +304,95 @@ tiến trình và `installed_distribution_version` của gói đã cài đều l
 | ZeroTTS ONNX INT8 thử nghiệm | `zerotts_202m_onnx_int8` | Giữ `maichi` cho bản gốc. Chọn `maichi_20260915` cho bản mới |
 | VieNeu v3 Turbo 3.6.4 | `vieneu_v3_turbo` | 23 giọng, mặc định `Minh Quân` |
 | VieNeu v3 Turbo 3.8.7 | `vieneu_v3_turbo_387` | 25 giọng, mặc định `Hải Đăng`. Có thêm `Thiền Tâm Đức` và `Adam bựa` |
+| VieNeu v3 Turbo Rust Q8 thử nghiệm | `vieneu_v3_turbo_rust_q8` | 25 giọng cố định, mặc định `Hải Đăng`. Windows x64, CPU cục bộ |
 
 **Với truyện đang làm**, giữ đúng cặp `model_id` và `voice.voice_id` cùng
 thiết lập của lượt trước. Cùng tên giọng ở hai phiên bản VieNeu có thể cho
 chất giọng khác nhau. Chỉ bản 3.8.7 nhận các tên cũ Minh Quân, Mạnh Dũng và
-Anh Khôi làm bí danh cho Hải Đăng, Quốc Tuấn và Thiện Minh. Hai mô hình mới
-chạy cục bộ. Các mã mô hình cho Colab và nhóm CPU giữ nguyên.
+Anh Khôi làm bí danh cho Hải Đăng, Quốc Tuấn và Thiện Minh. Các mã mô hình cho Colab và nhóm CPU giữ nguyên.
 
-### Tra mẫu trước khi tạo giọng
+<a id="rust-q8-mcp"></a>
+
+### Dùng thử VieNeu Rust Q8
+
+Chỉ chọn `vieneu_v3_turbo_rust_q8` cho lượt mới khi người dùng muốn thử Q8.
+Model này chạy tiếng Việt trên CPU cục bộ Windows x64. Ngọc Huyền của Rust
+dùng dữ liệu khác 3.8.7. Không tự thay model của lượt cũ dù tên giọng trùng nhau.
+
+1. Gọi `health()` và kiểm tra `project_root`. Bản tích hợp vẫn mang số 0.7.0.
+   Gọi `list_models(query="Rust Q8", provider_id="vieneu")` để xác nhận danh mục.
+   Nếu không có kết quả, chờ các job đang chạy kết thúc, kiểm tra lại thư mục dự án
+   và khởi động lại kết nối MCP. Nếu có model nhưng `installed=false`, dùng
+   [Quản lý model → Tải model](../README.md#vieneu-rust-q8) trong Studio.
+2. Gọi `get_generation_contract(model_id="vieneu_v3_turbo_rust_q8")`.
+   Kiểm tra `form.voice_modes` chỉ gồm `fixed`, `fixed_voices` có 25 giọng,
+   `runtime_targets` gồm `auto` và `cpu`. Đọc `sampling_limits` để lấy
+   `min`, `max` và `default` cho từng tham số.
+3. Dùng `list_voices(model_id="vieneu_v3_turbo_rust_q8", query="Hải Đăng")`.
+   Gửi đúng `voice_id` trả về, kể cả dấu tiếng Việt. Không gửi nhãn mô tả, bí danh
+   của 3.8.7, đường dẫn mẫu, profile, cảm xúc, thiết bị CUDA hay máy từ xa.
+
+#### Đọc một đoạn bằng `start_text_generation`
+
+Đây là đối số đầy đủ của công cụ. Có thể bỏ `generation.advanced` để dùng
+nhiệt độ 0,8 và Top-K 25. Khoảng hợp lệ lần lượt là 0,1–1,5 và 1–100.
+
+```json
+{
+  "request": {
+    "text": "Hóa ra, hộp bánh mà An vừa tìm được vốn thuộc về Huy. Cả nhóm cùng im lặng.",
+    "model_id": "vieneu_v3_turbo_rust_q8",
+    "voice": {"mode": "fixed", "voice_id": "Hải Đăng"},
+    "generation": {
+      "language": "vi",
+      "runtime_target": "cpu",
+      "advanced": {"temperature": 0.8, "top_k": 25}
+    },
+    "output": {"mode": "merged", "audio_format": "wav", "create_srt": true, "srt_granularity": "segment"}
+  }
+}
+```
+
+Lưu `job_id` rồi gọi `get_job(job_id=...)` đến trạng thái cuối. Khi `succeeded`,
+mở `result.audio_path` và `result.srt_path`. Để dựng video, đổi
+`output.srt_granularity` thành `syllable` nếu máy đã [cài căn mốc](syllable-subtitles.md).
+Khi `result.subtitle_alignment_status="partial"`, dùng `result.subtitle_alignment_warnings`
+để xác định đoạn cần nghe lại. JSON giữ các tiếng chưa có mốc chắc chắn.
+
+#### Thử một chương bằng `start_file_generation`
+
+Thay đường dẫn mẫu bằng đường dẫn tuyệt đối tới EPUB có trên máy chạy MCP.
+Gọi `inspect_epub` và `preview_epub_reading` trước để chọn đúng số chương.
+
+```json
+{
+  "request": {
+    "source_files": ["D:/Sach/Truyen-thu.epub"],
+    "model_id": "vieneu_v3_turbo_rust_q8",
+    "voice": {"mode": "fixed", "voice_id": "Quỳnh Anh"},
+    "generation": {
+      "language": "vi",
+      "runtime_target": "auto",
+      "epub": {"chapter_start": 1, "chapter_end": 1, "output_mode": "merged"}
+    },
+    "output": {"mode": "merged", "audio_format": "wav", "create_srt": true}
+  }
+}
+```
+
+Theo dõi bằng `get_job`, kiểm tra `result.files[i].status`, `error` và
+`result.files[i].result` của từng tệp. Với EPUB, `generation.epub.output_mode`
+chọn `chapters` hoặc `merged`. Colin tự chia lô và ghép lại các đoạn dài.
+Giới hạn 60 phần mỗi lô và 600 ký tự mỗi phần thuộc giao thức nội bộ.
+
+Nếu một lượt tệp bị lỗi hoặc gián đoạn, gọi `list_file_runs(source_file=...)`
+rồi `get_file_run(run_id=...)`. Chỉ gọi `resume_file_run(run_id=...)` khi
+`can_resume=true`. Theo dõi `job_id` khôi phục mới. Nếu dữ liệu giọng sai,
+khôi phục [đúng gói Q8](vieneu-engine.md#vieneu-v3-turbo-rust-q8) trước.
+Khi Windows thiếu bộ nhớ, chờ tác vụ nặng khác hoàn tất. Với lượt đã hủy
+hoặc khi muốn đổi model, tạo lượt mới.
+
+### Tra mẫu ZeroTTS trước khi tạo giọng
 
 Gọi `list_models(provider_id="zerotts", installed_only=true)`, sau đó
 `get_generation_contract` với `model_id` đã chọn. ZeroTTS có năm mô hình.
@@ -331,7 +415,7 @@ trong `list_voices.voices` và `get_generation_contract.fixed_voices`.
 `preview_available` là `true`. Mục `__unconditioned__` có thể đổi giọng giữa
 các lượt và không có mẫu cố định.
 
-### Đọc thử bằng hai mô hình mới
+### Đọc thử bằng ZeroTTS INT8 và VieNeu 3.8.7
 
 Gửi yêu cầu sau cho `start_text_generation`. Có thể bỏ `output.directory`
 để dùng thư mục đầu ra mặc định của ứng dụng.
@@ -377,6 +461,6 @@ dùng cho cả bộ truyện.
 ## Kiểm tra
 
 ```powershell
-uv run --extra mcp python -m unittest tests.test_colin_studio_tts_mcp -v
-uv run --extra mcp python -m unittest discover -s tests -q
+uv run --no-sync python -m unittest tests.test_colin_studio_tts_mcp -v
+uv run --no-sync python -m unittest discover -s tests -q
 ```
